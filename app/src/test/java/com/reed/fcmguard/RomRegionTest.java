@@ -5,28 +5,34 @@ import static org.junit.Assert.assertEquals;
 import org.junit.Test;
 
 public class RomRegionTest {
-    @Test public void globalSuffixOnModDeviceIsGlobal() {
-        assertEquals(RomRegion.GLOBAL, RomRegion.of("GB", "houji_global"));
-        assertEquals(RomRegion.GLOBAL, RomRegion.of("", "houji_eea_global"));
-        assertEquals(RomRegion.GLOBAL, RomRegion.of(null, "houji_in_global"));
-    }
-
     @Test public void chinaRegionIsChina() {
-        assertEquals(RomRegion.CHINA, RomRegion.of("CN", "houji"));
-        assertEquals(RomRegion.CHINA, RomRegion.of("cn", null));
+        assertEquals(RomRegion.CHINA, RomRegion.of("CN", "houji", true));
+        assertEquals(RomRegion.CHINA, RomRegion.of("cn", null, false));
     }
 
-    /** China ROMs name the device without a region suffix. */
-    @Test public void modDeviceWithoutGlobalSuffixIsChina() {
-        assertEquals(RomRegion.CHINA, RomRegion.of("", "houji"));
+    /** India, Vietnam and EEA phones can report a bare mod_device; the region still says Global. */
+    @Test public void nonChinaRegionIsGlobalEvenWithBareModDevice() {
+        assertEquals(RomRegion.GLOBAL, RomRegion.of("IN", "houji", true));
+        assertEquals(RomRegion.GLOBAL, RomRegion.of("VN", "houji", true));
+        assertEquals(RomRegion.GLOBAL, RomRegion.of("EU", "", false));
     }
 
-    @Test public void nonChinaRegionWithoutModDeviceIsGlobal() {
-        assertEquals(RomRegion.GLOBAL, RomRegion.of("VN", ""));
+    @Test public void globalSuffixOnModDeviceIsGlobal() {
+        assertEquals(RomRegion.GLOBAL, RomRegion.of("", "houji_eea_global", true));
+        assertEquals(RomRegion.GLOBAL, RomRegion.of(null, "houji_in_global", false));
+    }
+
+    /** China ROMs name the device without a region suffix; only trusted on a Xiaomi ROM. */
+    @Test public void bareModDeviceOnXiaomiRomIsChina() {
+        assertEquals(RomRegion.CHINA, RomRegion.of("", "houji", true));
+    }
+
+    @Test public void bareModDeviceOnNonXiaomiDeviceIsUnknown() {
+        assertEquals(RomRegion.UNKNOWN, RomRegion.of(null, "generic_x86_64", false));
     }
 
     @Test public void noHintsIsUnknown() {
-        assertEquals(RomRegion.UNKNOWN, RomRegion.of(null, null));
-        assertEquals(RomRegion.UNKNOWN, RomRegion.of(" ", ""));
+        assertEquals(RomRegion.UNKNOWN, RomRegion.of(null, null, true));
+        assertEquals(RomRegion.UNKNOWN, RomRegion.of(" ", "", false));
     }
 }

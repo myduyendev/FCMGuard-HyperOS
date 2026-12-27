@@ -3,30 +3,29 @@ package com.reed.fcmguard;
 import java.util.Locale;
 
 /**
- * China or Global ROM, judged from HyperOS's region hints: {@code ro.product.mod_device}
- * ends in {@code _global} on every Global ROM (including EEA and India), while China ROMs
- * leave the device name bare and report the region {@code CN}.
+ * China or Global ROM, judged from HyperOS's region hints. {@code ro.miui.region} wins when
+ * set: {@code CN} is China, any other region (IN, VN, EU, ...) is Global, because some Global
+ * ROMs leave {@code ro.product.mod_device} bare. Without a region, a {@code _global} device
+ * suffix means Global, and a bare device name means China only on a Xiaomi ROM (non-Xiaomi
+ * devices also set mod_device and say nothing about the region).
  */
 enum RomRegion {
-    CHINA("China"),
-    GLOBAL("Global"),
-    UNKNOWN("unknown");
+    CHINA,
+    GLOBAL,
+    UNKNOWN;
 
-    /** Stable English text for the diagnostics report. */
-    final String reportText;
-
-    RomRegion(String reportText) {
-        this.reportText = reportText;
-    }
-
-    /** @param region {@code ro.miui.region}; @param modDevice {@code ro.product.mod_device} */
-    static RomRegion of(String region, String modDevice) {
+    /**
+     * @param region {@code ro.miui.region}
+     * @param modDevice {@code ro.product.mod_device}
+     * @param xiaomiRom a HyperOS or MIUI version is present
+     */
+    static RomRegion of(String region, String modDevice, boolean xiaomiRom) {
         String r = region == null ? "" : region.trim();
         String device = modDevice == null ? "" : modDevice.trim().toLowerCase(Locale.ROOT);
-        if (device.endsWith("_global")) return GLOBAL;
         if ("CN".equalsIgnoreCase(r)) return CHINA;
-        if (!device.isEmpty()) return CHINA;
         if (!r.isEmpty()) return GLOBAL;
+        if (device.contains("_global")) return GLOBAL;
+        if (!device.isEmpty() && xiaomiRom) return CHINA;
         return UNKNOWN;
     }
 }

@@ -95,7 +95,8 @@ final class DiagnosticsReport {
         line(out, "build_incremental", s.buildIncremental);
         line(out, "miui_region", s.miuiRegion);
         line(out, "mod_device", s.modDevice);
-        line(out, "china_rom", chinaRom(RomRegion.of(s.miuiRegion, s.modDevice)));
+        line(out, "china_rom", chinaRom(RomRegion.of(s.miuiRegion, s.modDevice,
+                !isBlank(s.hyperOsVersion) || !isBlank(s.miuiUiVersion))));
 
         section(out, "guard");
         line(out, "headline", headline(s));
@@ -164,6 +165,10 @@ final class DiagnosticsReport {
         if (region == RomRegion.CHINA) return "yes";
         if (region == RomRegion.GLOBAL) return "no";
         return null;
+    }
+
+    private static boolean isBlank(String value) {
+        return value == null || value.trim().isEmpty();
     }
 
     private static void section(StringBuilder out, String name) {
