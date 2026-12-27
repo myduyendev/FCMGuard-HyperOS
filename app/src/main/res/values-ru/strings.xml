@@ -23,7 +23,6 @@
     <string name="event_log_close">Закрыть</string>
     <string name="event_log_copied">Журнал скопирован</string>
     <string name="event_log_copy_failed">Не удалось скопировать журнал</string>
-    <string name="event_log_empty">Событий пока нет.</string>
     <string name="status_title">Состояние</string>
     <string name="current_value_title">Текущее значение списка исключений</string>
     <string name="language">Язык</string>

@@ -824,10 +824,10 @@ public class MainActivity extends Activity {
 
         EventLog log = EventLogs.get(this);
         String version = appVersionLabel();
-        String[] text = {log.report(version)};
+        // The log is never empty here: app_opened is logged before the page exists and
+        // Clear leaves a log_cleared line, so there is no empty state to show.
         Runnable render = () -> {
-            boolean empty = log.lines().isEmpty();
-            body.setText(empty ? text[0] + "\n" + getString(R.string.event_log_empty) : text[0]);
+            body.setText(log.report(version));
             // Newest entries are last: open scrolled to the bottom.
             scroll.post(() -> scroll.fullScroll(View.FOCUS_DOWN));
         };
@@ -838,7 +838,8 @@ public class MainActivity extends Activity {
                 .setTitle(R.string.event_log_title)
                 .setView(scroll)
                 .setPositiveButton(R.string.event_log_copy, (d, which) ->
-                        copyText(getString(R.string.event_log_title), text[0],
+                        // Copy exactly what the dialog shows.
+                        copyText(getString(R.string.event_log_title), body.getText().toString(),
                                 R.string.event_log_copied, R.string.event_log_copy_failed))
                 .setNeutralButton(R.string.event_log_clear, null)
                 .setNegativeButton(R.string.event_log_close, null)
@@ -851,7 +852,6 @@ public class MainActivity extends Activity {
         // Clear keeps the dialog open so the user sees the result.
         dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v -> {
             log.clear();
-            text[0] = log.report(version);
             render.run();
         });
     }

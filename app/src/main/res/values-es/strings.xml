@@ -23,7 +23,6 @@
     <string name="event_log_close">Cerrar</string>
     <string name="event_log_copied">Registro copiado</string>
     <string name="event_log_copy_failed">No se pudo copiar el registro</string>
-    <string name="event_log_empty">Aún no hay eventos registrados.</string>
     <string name="status_title">Estado</string>
     <string name="current_value_title">Valor actual de la lista permitida</string>
     <string name="language">Idioma</string>
