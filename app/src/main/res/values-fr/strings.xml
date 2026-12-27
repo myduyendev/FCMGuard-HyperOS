@@ -16,6 +16,14 @@
     <string name="diagnostics_report_copy_failed">Impossible de copier le rapport</string>
     <string name="diagnostics_report_collecting">Collecte en cours…</string>
     <string name="diagnostics_report_close">Fermer</string>
+    <string name="event_log">Journal des événements</string>
+    <string name="event_log_title">Journal des événements</string>
+    <string name="event_log_copy">Copier</string>
+    <string name="event_log_clear">Effacer</string>
+    <string name="event_log_close">Fermer</string>
+    <string name="event_log_copied">Journal copié</string>
+    <string name="event_log_copy_failed">Impossible de copier le journal</string>
+    <string name="event_log_empty">Aucun événement enregistré pour l\'instant.</string>
     <string name="status_title">État</string>
     <string name="current_value_title">Valeur actuelle de la liste d’exclusion</string>
     <string name="language">Langue</string>

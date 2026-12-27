@@ -16,6 +16,14 @@
     <string name="diagnostics_report_copy_failed">보고서를 복사하지 못했습니다</string>
     <string name="diagnostics_report_collecting">수집 중…</string>
     <string name="diagnostics_report_close">닫기</string>
+    <string name="event_log">이벤트 로그</string>
+    <string name="event_log_title">이벤트 로그</string>
+    <string name="event_log_copy">복사</string>
+    <string name="event_log_clear">지우기</string>
+    <string name="event_log_close">닫기</string>
+    <string name="event_log_copied">로그를 복사했습니다</string>
+    <string name="event_log_copy_failed">로그를 복사할 수 없습니다</string>
+    <string name="event_log_empty">아직 기록된 이벤트가 없습니다.</string>
     <string name="status_title">&#xC0C1;&#xD0DC;</string>
     <string name="current_value_title">&#xD604;&#xC7AC; &#xD5C8;&#xC6A9; &#xBAA9;&#xB85D; &#xAC12;</string>
     <string name="language">&#xC5B8;&#xC5B4;</string>

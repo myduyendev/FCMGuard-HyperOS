@@ -16,6 +16,14 @@
     <string name="diagnostics_report_copy_failed">Не удалось скопировать отчёт</string>
     <string name="diagnostics_report_collecting">Сбор данных…</string>
     <string name="diagnostics_report_close">Закрыть</string>
+    <string name="event_log">Журнал событий</string>
+    <string name="event_log_title">Журнал событий</string>
+    <string name="event_log_copy">Копировать</string>
+    <string name="event_log_clear">Очистить</string>
+    <string name="event_log_close">Закрыть</string>
+    <string name="event_log_copied">Журнал скопирован</string>
+    <string name="event_log_copy_failed">Не удалось скопировать журнал</string>
+    <string name="event_log_empty">Событий пока нет.</string>
     <string name="status_title">Состояние</string>
     <string name="current_value_title">Текущее значение списка исключений</string>
     <string name="language">Язык</string>

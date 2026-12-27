@@ -16,6 +16,14 @@
     <string name="diagnostics_report_copy_failed">Couldn\'t copy the report</string>
     <string name="diagnostics_report_collecting">Collecting…</string>
     <string name="diagnostics_report_close">Close</string>
+    <string name="event_log">Event log</string>
+    <string name="event_log_title">Event log</string>
+    <string name="event_log_copy">Copy</string>
+    <string name="event_log_clear">Clear</string>
+    <string name="event_log_close">Close</string>
+    <string name="event_log_copied">Log copied</string>
+    <string name="event_log_copy_failed">Couldn\'t copy the log</string>
+    <string name="event_log_empty">No events recorded yet.</string>
     <string name="status_title">Status</string>
     <string name="current_value_title">Current whitelist value</string>
     <string name="language">Language</string>

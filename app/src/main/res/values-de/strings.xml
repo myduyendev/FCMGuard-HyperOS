@@ -16,6 +16,14 @@
     <string name="diagnostics_report_copy_failed">Bericht konnte nicht kopiert werden</string>
     <string name="diagnostics_report_collecting">Wird gesammelt…</string>
     <string name="diagnostics_report_close">Schließen</string>
+    <string name="event_log">Ereignisprotokoll</string>
+    <string name="event_log_title">Ereignisprotokoll</string>
+    <string name="event_log_copy">Kopieren</string>
+    <string name="event_log_clear">Leeren</string>
+    <string name="event_log_close">Schließen</string>
+    <string name="event_log_copied">Protokoll kopiert</string>
+    <string name="event_log_copy_failed">Protokoll konnte nicht kopiert werden</string>
+    <string name="event_log_empty">Noch keine Ereignisse aufgezeichnet.</string>
     <string name="status_title">Status</string>
     <string name="current_value_title">Aktueller Wert der Ausnahmeliste</string>
     <string name="language">Sprache</string>

@@ -16,6 +16,14 @@
     <string name="diagnostics_report_copy_failed">無法複製報告</string>
     <string name="diagnostics_report_collecting">正在收集…</string>
     <string name="diagnostics_report_close">關閉</string>
+    <string name="event_log">事件記錄</string>
+    <string name="event_log_title">事件記錄</string>
+    <string name="event_log_copy">複製</string>
+    <string name="event_log_clear">清除</string>
+    <string name="event_log_close">關閉</string>
+    <string name="event_log_copied">記錄已複製</string>
+    <string name="event_log_copy_failed">無法複製記錄</string>
+    <string name="event_log_empty">尚未記錄任何事件。</string>
     <string name="status_title">狀態</string>
     <string name="current_value_title">目前白名單值</string>
     <string name="language">語言</string>

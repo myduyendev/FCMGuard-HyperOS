@@ -105,11 +105,16 @@ public class MainActivity extends Activity {
     private AutostartStatusReader.Status selfAutostart;
     /** The open diagnostics report dialog, dismissed in onDestroy so its window never leaks. */
     private AlertDialog reportDialog;
+    /** The open event log dialog, dismissed in onDestroy for the same reason. */
+    private AlertDialog eventLogDialog;
     private String lastStatusMessage;
 
     /** Pauses or resumes the glass when Battery saver is toggled while the page is open. */
     private final BroadcastReceiver powerSaveReceiver = new BroadcastReceiver() {
         @Override public void onReceive(Context context, Intent intent) {
+            PowerManager power = (PowerManager) getSystemService(POWER_SERVICE);
+            EventLogs.record(MainActivity.this, "battery_saver",
+                    "state", power == null ? "unknown" : power.isPowerSaveMode() ? "on" : "off");
             updateGlassMaterial();
         }
     };
@@ -135,6 +140,7 @@ public class MainActivity extends Activity {
         // The palette overlays the pal_* colours of AppTheme before anything is inflated.
         getTheme().applyStyle(ThemeHelper.getPalette(this).style, true);
         super.onCreate(savedInstanceState);
+        EventLogs.record(this, "app_opened", "recreated", String.valueOf(savedInstanceState != null));
         shownNightMode = getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
         // A recreated activity can keep its window, so set the background explicitly.
         getWindow().setBackgroundDrawable(new ColorDrawable(AppColors.get(this, R.attr.pal_bg)));
@@ -185,6 +191,9 @@ public class MainActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
+        EventLogs.record(this, "app_resumed");
+        EventLogs.recordIfChanged(this, "write_settings",
+                "state", Settings.System.canWrite(this) ? "granted" : "missing");
         configureFullEdgeToEdge();
         if (SettingsGuard.isProtectionEnabled(this) &&
                 SettingsGuard.usePersistentNotification(this) &&
@@ -204,6 +213,10 @@ public class MainActivity extends Activity {
         if (reportDialog != null) {
             reportDialog.dismiss();
             reportDialog = null;
+        }
+        if (eventLogDialog != null) {
+            eventLogDialog.dismiss();
+            eventLogDialog = null;
         }
         fcmScan.cancel();
         backgroundExecutor.shutdownNow();
@@ -419,6 +432,7 @@ public class MainActivity extends Activity {
             if (checked) {
                 SettingsGuard.saveConfig(this, keyEdit.getText().toString(), itemEdit.getText().toString());
                 if (!Settings.System.canWrite(this)) {
+                    EventLogs.record(this, "protection_switch", "state", "on", "blocked", "no_permission");
                     SettingsGuard.setProtectionEnabled(this, false);
                     suppressSwitchCallbacks = true;
                     protectionSwitch.setChecked(false);
@@ -429,15 +443,18 @@ public class MainActivity extends Activity {
                     return;
                 }
 
+                EventLogs.record(this, "protection_switch", "state", "on");
                 SettingsGuard.setProtectionEnabled(this, true);
                 if (SettingsGuard.usePersistentNotification(this)) {
                     ensurePersistentNotificationAccess();
                 }
                 startProtectionService();
                 SettingsGuard.Result result = SettingsGuard.repair(this);
-                if (result.changed) FcmReconnect.kick(this);
+                EventLogs.repair(this, "switch", result);
+                if (result.changed) FcmReconnect.kick(this, "repair");
                 toast(getString(R.string.service_started));
             } else {
+                EventLogs.record(this, "protection_switch", "state", "off");
                 stopService(new Intent(this, GuardService.class));
                 SettingsGuard.setProtectionEnabled(this, false);
                 toast(getString(R.string.service_stopped));
@@ -447,6 +464,7 @@ public class MainActivity extends Activity {
 
         notificationSwitch.setOnCheckedChangeListener((buttonView, checked) -> {
             if (suppressSwitchCallbacks) return;
+            EventLogs.record(this, "notification_switch", "state", checked ? "on" : "off");
             SettingsGuard.setPersistentNotification(this, checked);
             if (checked) {
                 ensurePersistentNotificationAccess();
@@ -473,13 +491,14 @@ public class MainActivity extends Activity {
         findViewById(R.id.protectNowBtn).setOnClickListener(v -> protectNow());
 
         findViewById(R.id.wakeBtn).setOnClickListener(v -> {
-            FcmReconnect.kick(this);
+            FcmReconnect.kick(this, "manual");
             toast(getString(R.string.wake_sent));
             refreshStatus(getString(R.string.wake_sent));
         });
 
         findViewById(R.id.diagBtn).setOnClickListener(v -> openFcmDiagnostics());
         findViewById(R.id.diagnosticsReportBtn).setOnClickListener(v -> showDiagnosticsReport());
+        findViewById(R.id.eventLogBtn).setOnClickListener(v -> showEventLog());
         scanFcmAppsBtn.setOnClickListener(v -> toggleFcmAppsList());
         findViewById(R.id.openAutostartBtn).setOnClickListener(v -> {
             if (!HyperOsSettings.openAutoStartManager(this)) {
@@ -803,15 +822,80 @@ public class MainActivity extends Activity {
         }
     }
 
-    private void copyReport(String text) {
-        if (text == null) return;
+    /**
+     * Shows the event log (header, then entries newest last) with Copy / Clear / Close.
+     * The entries are already in memory, so no background read is needed.
+     */
+    private void showEventLog() {
+        int pad = Math.round(20 * getResources().getDisplayMetrics().density);
+        TextView body = new TextView(this);
+        body.setTextColor(AppColors.get(this, R.attr.pal_text_primary));
+        body.setTextSize(12);
+        body.setTypeface(Typeface.MONOSPACE);
+        body.setTextIsSelectable(true);
+        body.setPadding(pad, pad / 2, pad, 0);
+        ScrollView scroll = new ScrollView(this);
+        scroll.addView(body);
+
+        EventLog log = EventLogs.get(this);
+        String version = appVersionLabel();
+        String[] text = {log.report(version)};
+        Runnable render = () -> {
+            boolean empty = log.lines().isEmpty();
+            body.setText(empty ? text[0] + "\n" + getString(R.string.event_log_empty) : text[0]);
+            // Newest entries are last: open scrolled to the bottom.
+            scroll.post(() -> scroll.fullScroll(View.FOCUS_DOWN));
+        };
+        render.run();
+
+        if (eventLogDialog != null) eventLogDialog.dismiss();
+        AlertDialog dialog = new AlertDialog.Builder(this, R.style.FcmAlertDialog)
+                .setTitle(R.string.event_log_title)
+                .setView(scroll)
+                .setPositiveButton(R.string.event_log_copy, (d, which) ->
+                        copyText(getString(R.string.event_log_title), text[0],
+                                R.string.event_log_copied, R.string.event_log_copy_failed))
+                .setNeutralButton(R.string.event_log_clear, null)
+                .setNegativeButton(R.string.event_log_close, null)
+                .create();
+        dialog.setOnDismissListener(d -> {
+            if (eventLogDialog == d) eventLogDialog = null;
+        });
+        eventLogDialog = dialog;
+        dialog.show();
+        // Clear keeps the dialog open so the user sees the result.
+        dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v -> {
+            log.clear();
+            text[0] = log.report(version);
+            render.run();
+        });
+    }
+
+    private String appVersionLabel() {
+        try {
+            PackageInfo info = getPackageManager().getPackageInfo(getPackageName(), 0);
+            @SuppressWarnings("deprecation") long code = Build.VERSION.SDK_INT >= 28
+                    ? info.getLongVersionCode() : info.versionCode;
+            return info.versionName + " (" + code + ")";
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    private void copyText(String label, String text, int copiedRes, int failedRes) {
         try {
             ClipboardManager clipboard = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
-            clipboard.setPrimaryClip(ClipData.newPlainText(getString(R.string.diagnostics_report_title), text));
-            toast(getString(R.string.diagnostics_report_copied));
+            clipboard.setPrimaryClip(ClipData.newPlainText(label, text));
+            toast(getString(copiedRes));
         } catch (Throwable t) {
-            toast(getString(R.string.diagnostics_report_copy_failed));
+            toast(getString(failedRes));
         }
+    }
+
+    private void copyReport(String text) {
+        if (text == null) return;
+        copyText(getString(R.string.diagnostics_report_title), text,
+                R.string.diagnostics_report_copied, R.string.diagnostics_report_copy_failed);
     }
 
     private boolean startGooglePlayServicesActivity(String className) {
@@ -842,6 +926,11 @@ public class MainActivity extends Activity {
         try {
             backgroundExecutor.execute(() -> {
                 AutostartStatusReader.Status status = AutostartStatusReader.check(app, self);
+                // Change-only, so the extra vendor probe runs only while the state is unknown.
+                String query = status != AutostartStatusReader.Status.UNKNOWN ? "available"
+                        : AutostartStatusReader.isVendorQueryAvailable(app, self) ? "available" : "unavailable";
+                EventLogs.recordIfChanged(app, "self_autostart",
+                        "state", status.name().toLowerCase(java.util.Locale.ROOT), "vendor_query", query);
                 uiHandler.post(() -> {
                     if (isFinishing() || isDestroyed() || status == selfAutostart) return;
                     selfAutostart = status;
@@ -905,7 +994,8 @@ public class MainActivity extends Activity {
     private void protectNow() {
         SettingsGuard.saveConfig(this, keyEdit.getText().toString(), itemEdit.getText().toString());
         SettingsGuard.Result result = SettingsGuard.repair(this);
-        if (result.changed) FcmReconnect.kick(this);
+        EventLogs.repair(this, "manual", result);
+        if (result.changed) FcmReconnect.kick(this, "repair");
         refreshStatus(result.message);
     }
 

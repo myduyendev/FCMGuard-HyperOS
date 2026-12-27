@@ -16,6 +16,14 @@
     <string name="diagnostics_report_copy_failed">No se pudo copiar el informe</string>
     <string name="diagnostics_report_collecting">Recopilando…</string>
     <string name="diagnostics_report_close">Cerrar</string>
+    <string name="event_log">Registro de eventos</string>
+    <string name="event_log_title">Registro de eventos</string>
+    <string name="event_log_copy">Copiar</string>
+    <string name="event_log_clear">Borrar</string>
+    <string name="event_log_close">Cerrar</string>
+    <string name="event_log_copied">Registro copiado</string>
+    <string name="event_log_copy_failed">No se pudo copiar el registro</string>
+    <string name="event_log_empty">Aún no hay eventos registrados.</string>
     <string name="status_title">Estado</string>
     <string name="current_value_title">Valor actual de la lista permitida</string>
     <string name="language">Idioma</string>
