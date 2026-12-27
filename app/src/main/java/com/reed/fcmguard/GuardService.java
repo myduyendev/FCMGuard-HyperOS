@@ -32,14 +32,20 @@ public class GuardService extends Service {
     /** null until the first onStartCommand(); then the notification mode last applied. */
     private Boolean appliedPersistentMode;
     private boolean fallbackScheduled;
-    /** Event-log trigger of the next fallbackCheck run: "start" right after a (re)start. */
-    private String fallbackTrigger = "fallback";
 
+    /** The periodic check; reschedules itself every FALLBACK_INTERVAL_MS. */
     private final Runnable fallbackCheck = new Runnable() {
         @Override public void run() {
-            repair(false, fallbackTrigger);
-            fallbackTrigger = "fallback";
+            repair(false, "fallback");
             handler.postDelayed(this, FALLBACK_INTERVAL_MS);
+        }
+    };
+
+    /** The immediate check after a (re)start; then hands over to the periodic one. */
+    private final Runnable startCheck = new Runnable() {
+        @Override public void run() {
+            repair(false, "start");
+            handler.postDelayed(fallbackCheck, FALLBACK_INTERVAL_MS);
         }
     };
 
@@ -65,17 +71,22 @@ public class GuardService extends Service {
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
         GuardRunState.SERVICE.started(System.currentTimeMillis());
         SettingsGuard.setProtectionEnabled(this, true);
-        applyExecutionMode();
+        boolean modeChanged = applyExecutionMode();
         boolean configChanged = registerObserverIfNeeded();
         boolean checkNow = configChanged || !fallbackScheduled;
-        EventLogs.record(this, "service_start",
-                "intent", intent == null ? "null_sticky_restart" : "explicit",
-                "observer", configChanged ? "registered" : "kept",
-                "check", checkNow ? "now" : "scheduled");
+        // The page restarts the guard on every resume; only a start that changed
+        // something is worth a line, so page opens cannot push guard events out.
+        if (configChanged || modeChanged) {
+            EventLogs.record(this, "service_start",
+                    "intent", intent == null ? "null_sticky_restart" : "explicit",
+                    "observer", configChanged ? "registered" : "kept",
+                    "mode", appliedPersistentMode ? "foreground" : "background",
+                    "check", checkNow ? "now" : "scheduled");
+        }
         if (checkNow) {
             handler.removeCallbacks(fallbackCheck);
-            fallbackTrigger = "start";
-            handler.post(fallbackCheck);
+            handler.removeCallbacks(startCheck);
+            handler.post(startCheck);
             fallbackScheduled = true;
         }
         return START_STICKY;
@@ -122,7 +133,8 @@ public class GuardService extends Service {
         return true;
     }
 
-    private void applyExecutionMode() {
+    /** Applies the notification mode; true when it differs from the one applied last. */
+    private boolean applyExecutionMode() {
         boolean persistent = SettingsGuard.usePersistentNotification(this);
         boolean modeChanged = appliedPersistentMode == null || appliedPersistentMode != persistent;
         appliedPersistentMode = persistent;
@@ -142,6 +154,7 @@ public class GuardService extends Service {
             if (foreground) EventLogs.record(this, "foreground", "state", "off");
             foreground = false;
         }
+        return modeChanged;
     }
 
     /**

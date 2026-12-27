@@ -191,7 +191,6 @@ public class MainActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
-        EventLogs.record(this, "app_resumed");
         EventLogs.recordIfChanged(this, "write_settings",
                 "state", Settings.System.canWrite(this) ? "granted" : "missing");
         configureFullEdgeToEdge();
