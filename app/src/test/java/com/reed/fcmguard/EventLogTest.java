@@ -116,9 +116,9 @@ public class EventLogTest {
     }
 
     @Test public void repairThatChangedShowsPresenceAndCountBeforeAndAfter() {
-        String[] details = EventLog.repairDetails("observer", true, true, null,
-                "com.tencent.mm,com.android.vending",
-                "com.tencent.mm,com.android.vending,com.google.android.gms",
+        String[] details = EventLog.repairDetails("observer",
+                new SettingsGuard.Result(true, true, "com.tencent.mm,com.android.vending",
+                        "com.tencent.mm,com.android.vending,com.google.android.gms", null, "Repaired"),
                 "com.google.android.gms");
         assertEquals("2026-12-27T14:03:05.123+07:00 repair trigger=observer outcome=repaired"
                         + " required=absent->present count=2->3",
@@ -126,18 +126,28 @@ public class EventLogTest {
     }
 
     @Test public void repairThatFoundNothingIsUnchanged() {
-        String[] details = EventLog.repairDetails("fallback", true, false, null,
-                "a,com.google.android.gms", "a,com.google.android.gms", "com.google.android.gms");
+        String[] details = EventLog.repairDetails("fallback",
+                new SettingsGuard.Result(true, false, "a,com.google.android.gms",
+                        "a,com.google.android.gms", null, "Already protected"),
+                "com.google.android.gms");
         assertEquals("2026-12-27T14:03:05.123+07:00 repair trigger=fallback outcome=unchanged count=2",
                 EventLog.formatLine(T0, HANOI, "repair", details));
     }
 
     @Test public void failedRepairCarriesItsReason() {
-        String[] details = EventLog.repairDetails("manual", false, false, "no_permission",
-                null, null, "com.google.android.gms");
+        String[] details = EventLog.repairDetails("manual",
+                new SettingsGuard.Result(false, false, null, null, "no_permission", "Missing"),
+                "com.google.android.gms");
         assertEquals("2026-12-27T14:03:05.123+07:00 repair trigger=manual outcome=failed"
                         + " reason=no_permission required=absent count=0",
                 EventLog.formatLine(T0, HANOI, "repair", details));
+    }
+
+    /** Blank and doubled commas are not entries. */
+    @Test public void whitelistEntryCountIgnoresBlanks() {
+        assertEquals(0, SettingsGuard.countEntries(null));
+        assertEquals(0, SettingsGuard.countEntries(" , "));
+        assertEquals(2, SettingsGuard.countEntries("a,, b ,"));
     }
 
     @Test public void crashShowsThreadClassMessageAndTopFrames() {
@@ -151,6 +161,17 @@ public class EventLogTest {
                         + " class=java.lang.IllegalStateException msg=boom"
                         + " at=com.reed.fcmguard.A.run:10|com.reed.fcmguard.B.go:20|android.os.Handler.dispatch",
                 EventLog.formatLine(T0, HANOI, "crash", EventLog.crashDetails("main", e, 3)));
+    }
+
+    /** A huge exception message must not turn one crash into a wall of text. */
+    @Test public void crashMessageIsCappedAt300Chars() {
+        StringBuilder msg = new StringBuilder();
+        for (int i = 0; i < 1000; i++) msg.append('x');
+        String[] details = EventLog.crashDetails("main", new IllegalStateException(msg.toString()), 0);
+        StringBuilder expected = new StringBuilder();
+        for (int i = 0; i < 300; i++) expected.append('x');
+        expected.append("...");
+        assertEquals(expected.toString(), details[5]);
     }
 
     @Test public void negativeOffsetsAreSigned() {

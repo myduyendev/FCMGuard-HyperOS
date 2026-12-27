@@ -53,8 +53,7 @@ public final class EventLogs {
 
     /** Records a repair attempt with its outcome and before -> after details. */
     public static void repair(Context context, String trigger, SettingsGuard.Result result) {
-        record(context, "repair", EventLog.repairDetails(trigger, result.success, result.changed,
-                result.failure, result.previous, result.value,
+        record(context, "repair", EventLog.repairDetails(trigger, result,
                 SettingsGuard.getConfiguredRequiredItem(context)));
     }
 

@@ -78,6 +78,11 @@ public final class SettingsGuard {
         return false;
     }
 
+    /** Number of non-blank entries in the comma-separated whitelist {@code value}. */
+    public static int countEntries(String value) {
+        return parse(value).size();
+    }
+
     /**
      * Repairs only when necessary.  A no-op repair performs no Settings write and, unless
      * the actual package list changed, no SharedPreferences write either.  This is

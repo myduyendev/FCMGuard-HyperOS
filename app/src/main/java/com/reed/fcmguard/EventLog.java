@@ -19,6 +19,9 @@ public final class EventLog {
         long now();
     }
 
+    /** Longest crash message kept; anything longer is cut and marked with "...". */
+    static final int MAX_CRASH_MESSAGE = 300;
+
     private final Storage storage;
     private final int cap;
     private final Clock clock;
@@ -119,27 +122,26 @@ public final class EventLog {
      * Details for a "repair" line. A repair that changed the whitelist shows the required
      * item's presence and the entry count before -> after; a failure carries its reason.
      */
-    public static String[] repairDetails(String trigger, boolean success, boolean changed,
-                                         String failure, String before, String after, String required) {
+    public static String[] repairDetails(String trigger, SettingsGuard.Result result, String required) {
         List<String> out = new ArrayList<>();
         out.add("trigger");
         out.add(trigger);
         out.add("outcome");
-        out.add(!success ? "failed" : changed ? "repaired" : "unchanged");
-        if (!success) {
+        out.add(!result.success ? "failed" : result.changed ? "repaired" : "unchanged");
+        if (!result.success) {
             out.add("reason");
-            out.add(failure == null ? "unknown" : failure);
+            out.add(result.failure == null ? "unknown" : result.failure);
         }
-        int countBefore = countEntries(before);
-        if (changed) {
+        int countBefore = SettingsGuard.countEntries(result.previous);
+        if (result.changed) {
             out.add("required");
-            out.add(presence(before, required) + "->" + presence(after, required));
+            out.add(presence(result.previous, required) + "->" + presence(result.value, required));
             out.add("count");
-            out.add(countBefore + "->" + countEntries(after));
+            out.add(countBefore + "->" + SettingsGuard.countEntries(result.value));
         } else {
-            if (!success) {
+            if (!result.success) {
                 out.add("required");
-                out.add(presence(before, required));
+                out.add(presence(result.previous, required));
             }
             out.add("count");
             out.add(String.valueOf(countBefore));
@@ -160,21 +162,17 @@ public final class EventLog {
         return new String[]{
                 "thread", thread,
                 "class", error.getClass().getName(),
-                "msg", error.getMessage(),
+                "msg", capped(error.getMessage(), MAX_CRASH_MESSAGE),
                 "at", at.toString()};
+    }
+
+    private static String capped(String value, int max) {
+        if (value == null || value.length() <= max) return value;
+        return value.substring(0, max) + "...";
     }
 
     private static String presence(String whitelist, String required) {
         return SettingsGuard.containsPackage(whitelist, required) ? "present" : "absent";
-    }
-
-    private static int countEntries(String whitelist) {
-        if (whitelist == null) return 0;
-        int n = 0;
-        for (String part : whitelist.split(",")) {
-            if (!part.trim().isEmpty()) n++;
-        }
-        return n;
     }
 
     /** Plain tokens stay bare; anything with whitespace, '=' or '"' is quoted and escaped. */
