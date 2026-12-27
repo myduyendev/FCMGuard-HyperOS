@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done
 
 What gets recorded (one line each: ISO-8601 local time, event name, short `key=value` details; stable English):
 - Guard service: created, start command (and whether the observer was re-registered), destroyed, foreground on/off, task removed if available
@@ -24,8 +24,8 @@ Rules:
 - The dialog header shows: app version, entry count, oldest and newest timestamp.
 - UI strings (entry, title, Copy, Clear, Close, Copied, empty state) translated in all 10 languages; log lines stay English.
 
-- [ ] Ring-buffer store is unit-tested at its public interface (append, cap drops oldest, reload from storage keeps order, clear, line format) with storage injected so tests run on the JVM
-- [ ] Each listed event is recorded from its real call site; repair outcome lines carry before → after details
-- [ ] Event log dialog with Copy / Clear / Close; Copy puts the exact text on the clipboard
-- [ ] Unit tests, assembleDebug and assembleRelease pass
-- [ ] On the emulator: removing Google Play services from the whitelist via `settings put` produces observer + repaired lines; toggling Battery saver with the page open produces a line; a reboot-free process kill keeps the log
+- [x] Ring-buffer store is unit-tested at its public interface (append, cap drops oldest, reload from storage keeps order, clear, line format) with storage injected so tests run on the JVM
+- [x] Each listed event is recorded from its real call site; repair outcome lines carry before → after details
+- [x] Event log dialog with Copy / Clear / Close; Copy puts the exact text on the clipboard
+- [x] Unit tests, assembleDebug and assembleRelease pass
+- [x] On the emulator: removing Google Play services from the whitelist via `settings put` produces observer + repaired lines; toggling Battery saver with the page open produces a line; a reboot-free process kill keeps the log

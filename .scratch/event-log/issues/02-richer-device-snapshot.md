@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done
 
 Add (each read guarded; `unknown` when unavailable or the API level is too low):
 - `[device]` locale, time zone, screen size in dp and density, total RAM, uptime since boot, last boot time
@@ -15,7 +15,7 @@ Add (each read guarded; `unknown` when unavailable or the API level is too low):
 
 Rules: no network, no new permissions, all reads off the UI thread, pure formatter stays the only place that decides text.
 
-- [ ] Formatter unit tests updated for format 2: new keys in the documented places, `unknown` for missing values, old keys unchanged in order and meaning
-- [ ] Service-running state comes from the service (e.g. a start timestamp it sets/clears), unit-tested where it is pure
-- [ ] Unit tests, assembleDebug and assembleRelease pass
-- [ ] On the emulator the new fields are filled (or `unknown` where the emulator cannot supply them) and match what Android settings show
+- [x] Formatter unit tests updated for format 2: new keys in the documented places, `unknown` for missing values, old keys unchanged in order and meaning
+- [x] Service-running state comes from the service (e.g. a start timestamp it sets/clears), unit-tested where it is pure
+- [x] Unit tests, assembleDebug and assembleRelease pass
+- [x] On the emulator the new fields are filled (or `unknown` where the emulator cannot supply them) and match what Android settings show
