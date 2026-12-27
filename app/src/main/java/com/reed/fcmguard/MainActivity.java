@@ -195,10 +195,7 @@ public class MainActivity extends Activity {
         EventLogs.recordIfChanged(this, "write_settings",
                 "state", Settings.System.canWrite(this) ? "granted" : "missing");
         configureFullEdgeToEdge();
-        if (ServiceStart.onPageResume(SettingsGuard.isProtectionEnabled(this),
-                SettingsGuard.usePersistentNotification(this)) != ServiceStart.Mode.NONE) {
-            startProtectionService();
-        }
+        startProtectionService();
         refreshStatus(null);
         recheckFcmAutostartStatuses();
         // Battery saver may have been toggled while we were away; apply after attach so
@@ -471,7 +468,7 @@ public class MainActivity extends Activity {
                 notificationAccessPending = false;
                 uiHandler.removeCallbacks(notificationAccessFollowUp);
             }
-            if (SettingsGuard.isProtectionEnabled(this)) startProtectionService();
+            startProtectionService();
             refreshStatus(null);
         });
     }
@@ -480,7 +477,7 @@ public class MainActivity extends Activity {
         findViewById(R.id.saveBtn).setOnClickListener(v -> {
             SettingsGuard.saveConfig(this, keyEdit.getText().toString(), itemEdit.getText().toString());
             loadConfigIntoFields();
-            if (SettingsGuard.isProtectionEnabled(this)) startProtectionService();
+            startProtectionService();
             toast(getString(R.string.saved));
             refreshStatus(getString(R.string.saved));
         });
@@ -686,22 +683,10 @@ public class MainActivity extends Activity {
         return background;
     }
 
+    /** Starts (or restarts) the guard when protection is on; see ServiceStart. */
     private void startProtectionService() {
-        Intent service = new Intent(this, GuardService.class);
-        try {
-            boolean persistent = SettingsGuard.usePersistentNotification(this);
-            if (persistent) GuardService.ensureNotificationChannel(this);
-
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && persistent) {
-                startForegroundService(service);
-            } else {
-                startService(service);
-            }
-        } catch (Throwable t) {
-            EventLogs.record(this, "service_start_failed", "from", "page",
-                    "error", t.getClass().getSimpleName());
-            toast(t.getClass().getSimpleName());
-        }
+        Throwable failure = ServiceStart.start(this, "page");
+        if (failure != null) toast(failure.getClass().getSimpleName());
     }
 
     private void ensurePersistentNotificationAccess() {
