@@ -11,11 +11,6 @@ import java.util.List;
  * needs attention.
  */
 final class StatusTiles {
-    static final int TONE_GOOD = 0;
-    static final int TONE_WARN = 1;
-    static final int TONE_BAD = 2;
-    static final int TONE_NEUTRAL = 3;
-
     /** What tapping a tile does. */
     enum Action { OPEN_WRITE_SETTINGS, PROTECT_NOW, OPEN_OWN_BATTERY, OPEN_OWN_AUTOSTART }
 
@@ -42,10 +37,10 @@ final class StatusTiles {
     static final class Item {
         final int labelRes;
         final int valueRes;
-        final int tone;
+        final Tone tone;
         final Action action;
 
-        Item(int labelRes, int valueRes, int tone, Action action) {
+        Item(int labelRes, int valueRes, Tone tone, Action action) {
             this.labelRes = labelRes;
             this.valueRes = valueRes;
             this.tone = tone;
@@ -59,35 +54,28 @@ final class StatusTiles {
         List<Item> items = new ArrayList<>();
         items.add(new Item(R.string.status_label_permission,
                 s.canWrite ? R.string.status_value_granted : R.string.status_value_not_granted,
-                s.canWrite ? TONE_GOOD : TONE_BAD,
+                s.canWrite ? Tone.GOOD : Tone.BAD,
                 s.canWrite ? null : Action.OPEN_WRITE_SETTINGS));
         items.add(new Item(R.string.status_label_protection,
                 s.protectionEnabled ? R.string.status_value_enabled : R.string.status_value_disabled,
-                s.protectionEnabled ? TONE_GOOD : TONE_WARN, null));
+                s.protectionEnabled ? Tone.GOOD : Tone.WARN, null));
         items.add(new Item(R.string.status_label_required_item,
                 s.requiredItemPresent ? R.string.status_value_yes : R.string.status_value_no,
-                s.requiredItemPresent ? TONE_GOOD : TONE_BAD,
+                s.requiredItemPresent ? Tone.GOOD : Tone.BAD,
                 s.requiredItemPresent ? null : Action.PROTECT_NOW));
         items.add(new Item(R.string.status_label_background_mode,
                 s.visibleForeground ? R.string.status_value_foreground : R.string.status_value_quiet,
-                s.visibleForeground ? TONE_GOOD : TONE_WARN, null));
+                s.visibleForeground ? Tone.GOOD : Tone.WARN, null));
         items.add(new Item(R.string.status_label_self_whitelist,
                 s.selfWhitelisted ? R.string.status_value_yes : R.string.status_value_no,
-                s.selfWhitelisted ? TONE_GOOD : TONE_BAD,
+                s.selfWhitelisted ? Tone.GOOD : Tone.BAD,
                 s.selfWhitelisted ? null : Action.OPEN_OWN_BATTERY));
-        int autostartTone = autostartTone(s.selfAutostart);
+        Tone autostartTone = Tone.ofOwnAutostart(s.selfAutostart);
         items.add(new Item(R.string.status_label_self_autostart,
                 autostartText(s.selfAutostart), autostartTone,
-                autostartTone == TONE_GOOD ? null : Action.OPEN_OWN_AUTOSTART));
-        Collections.sort(items, (x, y) -> Integer.compare(severity(x.tone), severity(y.tone)));
+                autostartTone == Tone.GOOD ? null : Action.OPEN_OWN_AUTOSTART));
+        Collections.sort(items, (x, y) -> Tone.MOST_SEVERE_FIRST.compare(x.tone, y.tone));
         return items;
-    }
-
-    /** An unreadable Autostart state is a yellow "check it", not a red failure. */
-    private static int autostartTone(AutostartStatusReader.Status status) {
-        if (status == AutostartStatusReader.Status.ENABLED) return TONE_GOOD;
-        if (status == AutostartStatusReader.Status.UNKNOWN) return TONE_WARN;
-        return TONE_BAD;
     }
 
     static int autostartText(AutostartStatusReader.Status status) {
@@ -95,12 +83,5 @@ final class StatusTiles {
         if (status == AutostartStatusReader.Status.PARTIAL) return R.string.autostart_partial;
         if (status == AutostartStatusReader.Status.DISABLED) return R.string.autostart_disabled;
         return R.string.autostart_unknown;
-    }
-
-    private static int severity(int tone) {
-        if (tone == TONE_BAD) return 0;
-        if (tone == TONE_WARN) return 1;
-        if (tone == TONE_NEUTRAL) return 2;
-        return 3;
     }
 }

@@ -29,7 +29,7 @@ public class StatusTilesTest {
                 StatusTiles.State state = new StatusTiles.State((bits & 1) != 0, (bits & 2) != 0,
                         (bits & 4) != 0, (bits & 8) != 0, (bits & 16) != 0, autostart);
                 for (Item item : StatusTiles.build(state)) {
-                    if (item.tone == StatusTiles.TONE_BAD) {
+                    if (item.tone == Tone.BAD) {
                         assertNotNull("red tile " + item.labelRes + " has no action", item.action);
                     }
                 }
@@ -40,14 +40,14 @@ public class StatusTilesTest {
     @Test public void missingRequiredItemOffersProtectNow() {
         StatusTiles.State state = new StatusTiles.State(true, true, false, true, true, Status.ENABLED);
         Item item = tile(StatusTiles.build(state), R.string.status_label_required_item);
-        assertEquals(StatusTiles.TONE_BAD, item.tone);
+        assertEquals(Tone.BAD, item.tone);
         assertEquals(Action.PROTECT_NOW, item.action);
     }
 
     @Test public void unreadableAutostartIsYellowAndOpensAutostartSettings() {
         StatusTiles.State state = new StatusTiles.State(true, true, true, true, true, Status.UNKNOWN);
         Item item = tile(StatusTiles.build(state), R.string.status_label_self_autostart);
-        assertEquals(StatusTiles.TONE_WARN, item.tone);
+        assertEquals(Tone.WARN, item.tone);
         assertEquals(R.string.autostart_unknown, item.valueRes);
         assertEquals(Action.OPEN_OWN_AUTOSTART, item.action);
     }
@@ -61,7 +61,7 @@ public class StatusTilesTest {
 
     @Test public void healthyDeviceHasNoActions() {
         for (Item item : StatusTiles.build(healthy())) {
-            assertEquals(StatusTiles.TONE_GOOD, item.tone);
+            assertEquals(Tone.GOOD, item.tone);
             assertEquals(null, item.action);
         }
     }

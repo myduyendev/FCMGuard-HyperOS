@@ -624,18 +624,11 @@ public class MainActivity extends Activity {
         // order (alphabetical) is kept inside each group.
         Integer[] order = new Integer[scannedFcmApps.size()];
         for (int i = 0; i < order.length; i++) order[i] = i;
-        Arrays.sort(order, (a, b) -> Integer.compare(
-                attentionRank(statuses[a]), attentionRank(statuses[b])));
+        Arrays.sort(order, (a, b) -> Tone.MOST_SEVERE_FIRST.compare(
+                Tone.ofAutostart(statuses[a]), Tone.ofAutostart(statuses[b])));
         for (int index : order) {
             addFcmAppRow(scannedFcmApps.get(index), statuses[index]);
         }
-    }
-
-    private static int attentionRank(AutostartStatusReader.Status status) {
-        if (status == AutostartStatusReader.Status.DISABLED) return 0;
-        if (status == AutostartStatusReader.Status.PARTIAL) return 1;
-        if (status == AutostartStatusReader.Status.UNKNOWN) return 2;
-        return 3;
     }
 
     private void updateScanButton(boolean expanded) {
@@ -694,13 +687,14 @@ public class MainActivity extends Activity {
 
         TextView badge = new TextView(this);
         badge.setText(StatusTiles.autostartText(autostartStatus));
-        badge.setTextColor(AppColors.get(this, autostartStatusTextColor(autostartStatus)));
+        Tone badgeTone = Tone.ofAutostart(autostartStatus);
+        badge.setTextColor(AppColors.get(this, badgeTone.textAttr));
         badge.setTextSize(11.5f);
         badge.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         badge.setGravity(Gravity.CENTER);
         badge.setMinWidth(dp(72));
         badge.setPadding(dp(10), dp(6), dp(10), dp(6));
-        badge.setBackground(makeStatusBadgeBackground(autostartStatus));
+        badge.setBackground(makeStatusBadgeBackground(badgeTone));
         row.addView(badge, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT));
@@ -727,26 +721,9 @@ public class MainActivity extends Activity {
         return getResources().getDrawable(value.resourceId, getTheme());
     }
 
-    private int autostartStatusTextColor(AutostartStatusReader.Status status) {
-        if (status == AutostartStatusReader.Status.ENABLED) return R.attr.pal_badge_text_green;
-        if (status == AutostartStatusReader.Status.PARTIAL) return R.attr.pal_badge_text_yellow;
-        if (status == AutostartStatusReader.Status.DISABLED) return R.attr.pal_badge_text_red;
-        return R.attr.pal_badge_text_neutral;
-    }
-
-    private GradientDrawable makeStatusBadgeBackground(AutostartStatusReader.Status status) {
-        int color;
-        if (status == AutostartStatusReader.Status.ENABLED) {
-            color = R.attr.pal_status_value_green_bg;
-        } else if (status == AutostartStatusReader.Status.PARTIAL) {
-            color = R.attr.pal_status_value_yellow_bg;
-        } else if (status == AutostartStatusReader.Status.DISABLED) {
-            color = R.attr.pal_status_value_red_bg;
-        } else {
-            color = R.attr.pal_status_value_neutral_bg;
-        }
+    private GradientDrawable makeStatusBadgeBackground(Tone tone) {
         GradientDrawable background = new GradientDrawable();
-        background.setColor(AppColors.get(this, color));
+        background.setColor(AppColors.get(this, tone.backgroundAttr));
         background.setCornerRadius(dp(12));
         return background;
     }
@@ -910,7 +887,7 @@ public class MainActivity extends Activity {
                 canWrite, enabled, present, visibleForeground, selfWhitelisted, selfAutostart));
         for (int i = 0; i < statusTiles.length && i < items.size(); i++) {
             StatusTiles.Item item = items.get(i);
-            bindStatusRow(statusTiles[i], item.labelRes, item.valueRes, item.tone, tileAction(item.action));
+            bindStatusTile(statusTiles[i], item, tileAction(item.action));
         }
         currentValueText.setText(buildWhitelistValue(current));
         permissionBtn.setVisibility(canWrite ? View.GONE : View.VISIBLE);
@@ -955,20 +932,15 @@ public class MainActivity extends Activity {
      * One status item as a compact rounded tile tinted by its state. Tiles with an
      * action get ripple feedback and a chevron, and open the setting that fixes them.
      */
-    private void bindStatusRow(View row, int labelRes, int valueRes, int tone,
-            View.OnClickListener action) {
-        TextView label = row.findViewById(R.id.statusRowLabel);
-        TextView value = row.findViewById(R.id.statusRowValue);
-        TextView chevron = row.findViewById(R.id.statusRowChevron);
-        int tintRes = tone == StatusTiles.TONE_GOOD ? R.attr.pal_status_value_green_bg
-                : tone == StatusTiles.TONE_WARN ? R.attr.pal_status_value_yellow_bg
-                : tone == StatusTiles.TONE_NEUTRAL ? R.attr.pal_status_value_neutral_bg : R.attr.pal_status_value_red_bg;
-        int valueColorRes = tone == StatusTiles.TONE_GOOD ? R.attr.pal_badge_text_green
-                : tone == StatusTiles.TONE_WARN ? R.attr.pal_badge_text_yellow
-                : tone == StatusTiles.TONE_NEUTRAL ? R.attr.pal_badge_text_neutral : R.attr.pal_badge_text_red;
+    private void bindStatusTile(View tile, StatusTiles.Item item, View.OnClickListener action) {
+        TextView label = tile.findViewById(R.id.statusRowLabel);
+        TextView value = tile.findViewById(R.id.statusRowValue);
+        TextView chevron = tile.findViewById(R.id.statusRowChevron);
+        int tintRes = item.tone.backgroundAttr;
+        int valueColorRes = item.tone.textAttr;
 
-        label.setText(labelRes);
-        value.setText(valueRes);
+        label.setText(item.labelRes);
+        value.setText(item.valueRes);
         value.setTextColor(AppColors.get(this, valueColorRes));
         chevron.setTextColor(AppColors.get(this, valueColorRes));
         chevron.setVisibility(action != null ? View.VISIBLE : View.GONE);
@@ -977,15 +949,15 @@ public class MainActivity extends Activity {
         bar.setColor(opaqueTint(tintRes));
         bar.setCornerRadius(dp(10));
         if (action != null) {
-            row.setBackground(new RippleDrawable(
+            tile.setBackground(new RippleDrawable(
                     ColorStateList.valueOf(
                             AppColors.get(this, R.attr.pal_ripple_neutral)),
                     bar, null));
-            row.setOnClickListener(action);
+            tile.setOnClickListener(action);
         } else {
-            row.setBackground(bar);
-            row.setOnClickListener(null);
-            row.setClickable(false);
+            tile.setBackground(bar);
+            tile.setOnClickListener(null);
+            tile.setClickable(false);
         }
     }
 
