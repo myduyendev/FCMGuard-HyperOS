@@ -9,7 +9,7 @@ public class DiagnosticsReportTest {
     @Test public void emptySnapshotPrintsUnknownForEveryValue() {
         String expected = ""
                 + "[report]\n"
-                + "format: 1\n"
+                + "format: 2\n"
                 + "generated: unknown\n"
                 + "\n"
                 + "[app]\n"
@@ -32,6 +32,13 @@ public class DiagnosticsReportTest {
                 + "miui_region: unknown\n"
                 + "mod_device: unknown\n"
                 + "china_rom: unknown\n"
+                + "locale: unknown\n"
+                + "time_zone: unknown\n"
+                + "screen_dp: unknown\n"
+                + "density_dpi: unknown\n"
+                + "total_ram_mb: unknown\n"
+                + "uptime: unknown\n"
+                + "last_boot: unknown\n"
                 + "\n"
                 + "[guard]\n"
                 + "headline: unknown\n"
@@ -45,6 +52,10 @@ public class DiagnosticsReportTest {
                 + "foreground_visible: unknown\n"
                 + "notifications_allowed: unknown\n"
                 + "whitelist_count: unknown\n"
+                + "service_running: unknown\n"
+                + "service_running_since: unknown\n"
+                + "notification_channel_importance: unknown\n"
+                + "post_notifications_granted: unknown\n"
                 + "\n"
                 + "[autostart]\n"
                 + "self: unknown\n"
@@ -55,10 +66,17 @@ public class DiagnosticsReportTest {
                 + "enabled: unknown\n"
                 + "version_name: unknown\n"
                 + "version_code: unknown\n"
+                + "ignoring_battery_optimizations: unknown\n"
+                + "background_restricted: unknown\n"
                 + "\n"
                 + "[power]\n"
                 + "battery_saver: unknown\n"
                 + "ignoring_battery_optimizations: unknown\n"
+                + "battery_level: unknown\n"
+                + "battery_status: unknown\n"
+                + "standby_bucket: unknown\n"
+                + "background_restricted: unknown\n"
+                + "device_idle: unknown\n"
                 + "\n"
                 + "[glass]\n"
                 + "device_supported: unknown\n"
@@ -116,10 +134,30 @@ public class DiagnosticsReportTest {
         s.fcmEnabled = 4;
         s.fcmAttention = 1;
         s.fcmUnknown = 2;
+        s.locale = "vi-VN";
+        s.timeZone = "Asia/Ho_Chi_Minh";
+        s.screenWidthDp = 393;
+        s.screenHeightDp = 873;
+        s.densityDpi = 440;
+        s.totalRamBytes = 11811160064L;
+        s.uptimeMillis = 93784000L; // 1 day 2:03:04
+        s.lastBootMillis = 1798247546000L; // 2026-12-26T08:12:26+07:00
+        s.serviceRunning = true;
+        s.serviceRunningSince = 1798336800000L; // 2026-12-27T09:00:00+07:00
+        s.notificationChannelPresent = true;
+        s.notificationChannelImportance = 2;
+        s.postNotificationsGranted = true;
+        s.gmsIgnoringBatteryOptimizations = true;
+        s.gmsBackgroundRestricted = false;
+        s.batteryLevelPercent = 57;
+        s.batteryStatus = 3;
+        s.standbyBucket = 10;
+        s.backgroundRestricted = false;
+        s.deviceIdle = false;
 
         String expected = ""
                 + "[report]\n"
-                + "format: 1\n"
+                + "format: 2\n"
                 + "generated: 2026-12-27T10:15:30+07:00\n"
                 + "\n"
                 + "[app]\n"
@@ -142,6 +180,13 @@ public class DiagnosticsReportTest {
                 + "miui_region: CN\n"
                 + "mod_device: houji\n"
                 + "china_rom: yes\n"
+                + "locale: vi-VN\n"
+                + "time_zone: Asia/Ho_Chi_Minh\n"
+                + "screen_dp: 393x873\n"
+                + "density_dpi: 440\n"
+                + "total_ram_mb: 11264\n"
+                + "uptime: 1d 02:03:04\n"
+                + "last_boot: 2026-12-26T08:12:26+07:00\n"
                 + "\n"
                 + "[guard]\n"
                 + "headline: Protected\n"
@@ -157,6 +202,10 @@ public class DiagnosticsReportTest {
                 + "whitelist_count: 2\n"
                 + "whitelist.1: com.google.android.gms\n"
                 + "whitelist.2: com.reed.fcmguard\n"
+                + "service_running: yes\n"
+                + "service_running_since: 2026-12-27T09:00:00+07:00\n"
+                + "notification_channel_importance: LOW\n"
+                + "post_notifications_granted: yes\n"
                 + "\n"
                 + "[autostart]\n"
                 + "self: UNKNOWN\n"
@@ -167,10 +216,17 @@ public class DiagnosticsReportTest {
                 + "enabled: yes\n"
                 + "version_name: 24.49.33\n"
                 + "version_code: 244933038\n"
+                + "ignoring_battery_optimizations: yes\n"
+                + "background_restricted: no\n"
                 + "\n"
                 + "[power]\n"
                 + "battery_saver: no\n"
                 + "ignoring_battery_optimizations: yes\n"
+                + "battery_level: 57%\n"
+                + "battery_status: discharging\n"
+                + "standby_bucket: ACTIVE\n"
+                + "background_restricted: no\n"
+                + "device_idle: no\n"
                 + "\n"
                 + "[glass]\n"
                 + "device_supported: yes\n"
@@ -243,5 +299,44 @@ public class DiagnosticsReportTest {
         String report = DiagnosticsReport.format(s);
         org.junit.Assert.assertTrue(report.contains("\nheadline: Needs attention\n"));
         org.junit.Assert.assertFalse(report.contains("self_card"));
+    }
+
+    /** A stopped service says so instead of "unknown", and a blocked channel is named. */
+    @Test public void stoppedServiceAndBlockedChannelAreSpelledOut() {
+        DiagnosticsReport.Snapshot s = new DiagnosticsReport.Snapshot();
+        s.serviceRunning = false;
+        s.notificationChannelPresent = true;
+        s.notificationChannelImportance = 0;
+        String report = DiagnosticsReport.format(s);
+        org.junit.Assert.assertTrue(report.contains(
+                "\nservice_running: no\nservice_running_since: not running\nnotification_channel_importance: NONE\n"));
+    }
+
+    @Test public void missingChannelAndRestrictedBucketAndFullBattery() {
+        DiagnosticsReport.Snapshot s = new DiagnosticsReport.Snapshot();
+        s.notificationChannelPresent = false;
+        s.standbyBucket = 45;
+        s.batteryStatus = 5;
+        String report = DiagnosticsReport.format(s);
+        org.junit.Assert.assertTrue(report.contains("\nnotification_channel_importance: missing\n"));
+        org.junit.Assert.assertTrue(report.contains("\nstandby_bucket: RESTRICTED\n"));
+        org.junit.Assert.assertTrue(report.contains("\nbattery_status: full\n"));
+    }
+
+    /** A bucket number this build does not know is printed raw rather than hidden. */
+    @Test public void unknownStandbyBucketIsPrintedAsItsNumber() {
+        DiagnosticsReport.Snapshot s = new DiagnosticsReport.Snapshot();
+        s.standbyBucket = 35;
+        org.junit.Assert.assertTrue(DiagnosticsReport.format(s).contains("\nstandby_bucket: 35\n"));
+    }
+
+    /** Without a readable time zone, times are printed in UTC; short uptimes have no day part. */
+    @Test public void timesFallBackToUtcAndShortUptimeHasNoDays() {
+        DiagnosticsReport.Snapshot s = new DiagnosticsReport.Snapshot();
+        s.lastBootMillis = 1798247546000L;
+        s.uptimeMillis = 3723000L;
+        String report = DiagnosticsReport.format(s);
+        org.junit.Assert.assertTrue(report.contains("\nlast_boot: 2026-12-26T01:12:26Z\n"));
+        org.junit.Assert.assertTrue(report.contains("\nuptime: 01:02:03\n"));
     }
 }
