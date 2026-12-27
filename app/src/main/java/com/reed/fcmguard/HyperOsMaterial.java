@@ -19,7 +19,7 @@ import java.lang.reflect.Method;
  */
 final class HyperOsMaterial {
     /** Set by HyperOS; "false" on devices where Xiaomi disables advanced material. */
-    private static final String PROP_BLUR_SUPPORTED = "persist.sys.background_blur_supported";
+    static final String PROP_BLUR_SUPPORTED = "persist.sys.background_blur_supported";
 
     private static final Object LOCK = new Object();
     private static boolean lookupDone;
@@ -45,7 +45,7 @@ final class HyperOsMaterial {
     }
 
     /** Returns the property value, or an empty string when absent or unreadable. */
-    private static String readProperty(String key) {
+    static String readProperty(String key) {
         try {
             Class<?> properties = Class.forName("android.os.SystemProperties");
             Method get = properties.getMethod("get", String.class, String.class);

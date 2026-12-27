@@ -110,6 +110,11 @@ final class FcmAppScan {
         return scanInFlight;
     }
 
+    /** The last finished scan (with any re-checked states), or null when none ran. */
+    Result lastResult() {
+        return apps == null ? null : new Result(apps, statuses);
+    }
+
     /** True when the last finished scan found at least one app. */
     boolean hasApps() {
         return apps != null && !apps.isEmpty();

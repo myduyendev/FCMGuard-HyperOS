@@ -63,6 +63,22 @@ public final class AutostartStatusReader {
         }
     }
 
+    /**
+     * True when this ROM answers the vendor Autostart query at all (stock Android rejects
+     * the op number). Read-only, like {@link #check}.
+     */
+    public static boolean isVendorQueryAvailable(Context context, String packageName) {
+        try {
+            AppOpsManager manager = (AppOpsManager) context.getSystemService(Context.APP_OPS_SERVICE);
+            Method method = checkOpMethod();
+            if (manager == null || method == null) return false;
+            int uid = context.getPackageManager().getApplicationInfo(packageName, 0).uid;
+            return checkOp(method, manager, OP_MIUI_AUTOSTART, uid, packageName) != null;
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
     private static boolean isAllowed(Integer mode) {
         return mode != null && mode == AppOpsManager.MODE_ALLOWED;
     }
