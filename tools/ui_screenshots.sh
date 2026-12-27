@@ -40,8 +40,59 @@ dump_ui() {
   MSYS_NO_PATHCONV=1 adb pull /sdcard/fcmguard-ui.xml "$UI_XML_HOST" >/dev/null 2>&1
 }
 
-# The one UI lookup used by this script and tools/record_demos.sh. Dumps the UI and prints
-# one "x y" line per query: the centre of the first node that matches it, or "-" if none.
+# The theme names, in the Theme panel's strip order. Each card shows its name as text and
+# carries it as its content-desc.
+THEME_NAMES="classic|hyperos blue|guardian teal|indigo dusk|google classic|sakura|sunset amber|graphite|aurora"
+
+# Reads the dumped UI ($UI_XML_HOST). Holds the one parser of node bounds for the two UI
+# lookups below, so both measure nodes the same way.
+#   ui_scan centres <exclude-package> <query>...   see ui_centres
+#   ui_scan boxes <attribute> <name|name|...>      see ui_boxes
+ui_scan() {
+  "${PYTHON[@]}" - "$UI_XML_HOST" "$@" <<'PY'
+import re, sys, xml.etree.ElementTree as ET
+
+def box(node):
+    """(centre x, centre y, width) of a node, or None if it has no bounds."""
+    m = re.match(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", node.get("bounds", ""))
+    if not m:
+        return None
+    x1, y1, x2, y2 = map(int, m.groups())
+    return (x1 + x2) // 2, (y1 + y2) // 2, x2 - x1
+
+nodes = list(ET.parse(sys.argv[1]).iter("node"))
+mode = sys.argv[2]
+if mode == "centres":
+    exclude = sys.argv[3]
+    nodes = [n for n in nodes if not (exclude and n.get("package") == exclude)]
+    for query in sys.argv[4:]:
+        found = "-"
+        for node in nodes:
+            if query.startswith("id:"):
+                hit = (node.get("resource-id") or "").endswith(":id/" + query[3:])
+            else:
+                hit = any(t and re.fullmatch(query, t.strip(), re.I)
+                          for t in (node.get("text") or "", node.get("content-desc") or ""))
+            b = box(node)
+            if hit and b:
+                found = f"{b[0]} {b[1]}"
+                break
+        print(found)
+elif mode == "boxes":
+    attribute, names = sys.argv[3], sys.argv[4].split("|")
+    seen = set()
+    for node in nodes:
+        label = (node.get(attribute) or "").strip().lower()
+        b = box(node)
+        if label in names and b and label not in seen:
+            seen.add(label)
+            print(label, *b, sep="\t")
+PY
+}
+
+# The one UI lookup by query used by this script and tools/record_demos.sh. Dumps the UI and
+# prints one "x y" line per query: the centre of the first node that matches it, or "-" if
+# none (nothing at all if the dump failed, so test a result with [ "${pos:--}" != - ]).
 # A query is "id:<resource id>" or a regex that must fully match a node's text or
 # content-desc (case-insensitive). With --exclude <package> first, nodes belonging to that
 # package are ignored (used to find system dialogs).
@@ -49,41 +100,21 @@ ui_centres() {
   local exclude=
   if [ "${1:-}" = --exclude ]; then exclude=$2; shift 2; fi
   dump_ui || return 1
-  "${PYTHON[@]}" - "$UI_XML_HOST" "$exclude" "$@" <<'PY'
-import re, sys, xml.etree.ElementTree as ET
-exclude = sys.argv[2]
-nodes = [n for n in ET.parse(sys.argv[1]).iter("node")
-         if not (exclude and n.get("package") == exclude)]
-for query in sys.argv[3:]:
-    found = "-"
-    for node in nodes:
-        if query.startswith("id:"):
-            hit = (node.get("resource-id") or "").endswith(":id/" + query[3:])
-        else:
-            hit = any(t and re.fullmatch(query, t.strip(), re.I)
-                      for t in (node.get("text") or "", node.get("content-desc") or ""))
-        m = re.match(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", node.get("bounds", ""))
-        if hit and m:
-            x1, y1, x2, y2 = map(int, m.groups())
-            found = f"{(x1 + x2) // 2} {(y1 + y2) // 2}"
-            break
-    print(found)
-PY
+  ui_scan centres "$exclude" "$@"
 }
 
-# Prints "x y" for the centre of the first node whose text or content-desc fully
-# matches the regex (case-insensitive); prints nothing if absent. With a second
-# argument, nodes belonging to that package are ignored.
-find_node() {
-  local pos
-  pos=$(ui_centres ${2:+--exclude "$2"} "$1") || return 0
-  [ "$pos" = - ] || echo "$pos"
+# Dumps the UI and prints "name<TAB>x<TAB>y<TAB>width" (centre and width) for the first node
+# whose <attribute> (text or content-desc), trimmed and lower-cased, is one of the
+# |-separated names. One line per name found, in screen-dump order.
+ui_boxes() {
+  dump_ui || return 1
+  ui_scan boxes "$1" "$2"
 }
 
 tap_text() {
   local pos
-  pos=$(find_node "$1")
-  if [ -n "$pos" ]; then
+  pos=$(ui_centres "$1")
+  if [ "${pos:--}" != - ]; then
     adb shell input tap $pos
     log "tapped '$1' at $pos"
     return 0
@@ -103,8 +134,8 @@ app_is_resumed() {
 settle_app() {
   local pos calm=0
   for _ in $(seq 1 12); do
-    pos=$(find_node 'continue|ok|allow|got it|wait' "$PKG")
-    if [ -n "$pos" ]; then
+    pos=$(ui_centres --exclude "$PKG" 'continue|ok|allow|got it|wait')
+    if [ "${pos:--}" != - ]; then
       adb shell input tap $pos
       log "dismissed system dialog at $pos"
       calm=0
@@ -144,9 +175,10 @@ drag_up() {
 }
 
 scroll_until_visible() {
-  local pattern=$1 i
+  local pattern=$1 i pos
   for i in 1 2 3 4 5 6; do
-    if [ -n "$(find_node "$pattern")" ]; then return 0; fi
+    pos=$(ui_centres "$pattern")
+    if [ "${pos:--}" != - ]; then return 0; fi
     drag_up 500
     sleep 1
   done
@@ -180,8 +212,8 @@ drag_up 200;  shot 06-light-scroll-700
 drag_up 300;  shot 06b-light-scroll-1000
 # Fully stacked: throw the front row out with a fast swipe, then try a short slow drag
 # that should spring back. The most severe tile is in the front row.
-front=$(find_node 'fcm guard whitelist|modify settings')
-if [ -n "$front" ]; then
+front=$(ui_centres 'fcm guard whitelist|modify settings')
+if [ "${front:--}" != - ]; then
   # Stacked tiles all sit in the front slot, so this spot is reused for every gesture
   # below (looking a tile up by its text could match the page behind the docked card).
   set -- $front
@@ -231,21 +263,17 @@ adb shell wm density reset
 
 # Taps a theme in the Theme panel's horizontal strip, swiping the strip toward it first
 # when it is off screen or cut off at an edge.
-THEMES="classic|hyperos blue|guardian teal|indigo dusk|google classic|sakura|sunset amber|graphite|aurora"
 tap_theme() {
-  local step plan
+  local step boxes plan
   for step in 1 2 3 4 5 6 7 8; do
-    dump_ui || return 1
-    plan=$("${PYTHON[@]}" - "$1" "$UI_XML_HOST" "$THEMES" <<'PY'
-import re, sys, xml.etree.ElementTree as ET
+    boxes=$(ui_boxes text "$THEME_NAMES") || return 1
+    plan=$("${PYTHON[@]}" - "$1" "$boxes" "$THEME_NAMES" <<'PY'
+import sys
 target, order = sys.argv[1].lower(), sys.argv[3].split("|")
 seen = {}
-for node in ET.parse(sys.argv[2]).iter("node"):
-    text = (node.get("text") or "").strip().lower()
-    m = re.match(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", node.get("bounds", ""))
-    if text in order and m and text not in seen:
-        x1, y1, x2, y2 = map(int, m.groups())
-        seen[text] = ((x1 + x2) // 2, (y1 + y2) // 2, x2 - x1)
+for line in sys.argv[2].splitlines():
+    name, x, y, width = line.split("\t")
+    seen[name] = (int(x), int(y), int(width))
 if not seen:
     sys.exit()
 y = min(v[1] for v in seen.values()) - 250
