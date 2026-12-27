@@ -11,6 +11,18 @@ import android.util.TypedValue;
 final class AppColors {
     private AppColors() {}
 
+    /**
+     * {@code top} (with alpha) laid over the opaque {@code base}; the result is opaque.
+     * The status tiles, the theme previews and the glass backdrop all tint this way.
+     */
+    static int over(int top, int base) {
+        float a = (top >>> 24) / 255f;
+        int r = Math.round(((top >> 16) & 0xFF) * a + ((base >> 16) & 0xFF) * (1f - a));
+        int g = Math.round(((top >> 8) & 0xFF) * a + ((base >> 8) & 0xFF) * (1f - a));
+        int b = Math.round((top & 0xFF) * a + (base & 0xFF) * (1f - a));
+        return 0xFF000000 | (r << 16) | (g << 8) | b;
+    }
+
     static int get(Context context, int attr) {
         return get(context.getTheme(), attr);
     }

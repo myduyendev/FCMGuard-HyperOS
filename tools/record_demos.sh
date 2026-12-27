@@ -1,5 +1,5 @@
 # Records the README demo clips. Sourced by tools/ui_screenshots.sh (UI_PASSES=demos), which
-# has installed the app and defines find_node, launch_fresh, settle_app, log, $OUT and $PKG.
+# has installed the app and defines ui_centres, dump_ui, tap_text, launch_fresh, settle_app, log, $OUT and $PKG.
 #
 # The CI emulator renders in software, at a few frames per second. To capture smooth motion,
 # the app's animations run SLOW times slower and every gesture and pause takes SLOW times
@@ -35,30 +35,6 @@ rec_stop() {
   sleep 1
   adb pull "/sdcard/demo-$1.mp4" "$OUT/demo-$1.mp4" >/dev/null 2>&1 && log "recorded demo-$1" ||
     log "no recording: demo-$1"
-}
-
-# Prints "x y" centres for each argument: "id:<resource id>" or a text/description regex.
-ui_centres() {
-  adb shell uiautomator dump /sdcard/fcmguard-ui.xml >/dev/null 2>&1
-  adb pull /sdcard/fcmguard-ui.xml "$UI_XML" >/dev/null 2>&1 || return 1
-  python3 - "$UI_XML" "$@" <<'PY'
-import re, sys, xml.etree.ElementTree as ET
-nodes = list(ET.parse(sys.argv[1]).iter("node"))
-for query in sys.argv[2:]:
-    found = "-"
-    for node in nodes:
-        if query.startswith("id:"):
-            hit = (node.get("resource-id") or "").endswith(":id/" + query[3:])
-        else:
-            hit = any(t and re.fullmatch(query, t.strip(), re.I)
-                      for t in (node.get("text") or "", node.get("content-desc") or ""))
-        m = re.match(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", node.get("bounds", ""))
-        if hit and m:
-            x1, y1, x2, y2 = map(int, m.groups())
-            found = f"{(x1 + x2) // 2} {(y1 + y2) // 2}"
-            break
-    print(found)
-PY
 }
 
 log "demos: slow motion x$SLOW"
@@ -133,9 +109,8 @@ rec_stop themes2
 # Where the strip actually settled: prefer Sakura then Sunset Amber, else the two cards
 # that are most fully on screen.
 read -r PICK1 PICK2 < <(
-  adb shell uiautomator dump /sdcard/fcmguard-ui.xml >/dev/null 2>&1
-  adb pull /sdcard/fcmguard-ui.xml "$UI_XML" >/dev/null 2>&1
-  python3 - "$UI_XML" <<'PY'
+  dump_ui
+  "${PYTHON[@]}" - "$UI_XML_HOST" <<'PY'
 import re, sys, xml.etree.ElementTree as ET
 names = ["classic", "hyperos blue", "guardian teal", "indigo dusk", "google classic",
          "sakura", "sunset amber", "graphite", "aurora"]

@@ -55,15 +55,15 @@ final class ThemePreviewView extends View {
         pill = AppColors.get(theme, R.attr.pal_hero_pill);
         accent = AppColors.get(theme, R.attr.pal_blue);
         fill = AppColors.get(theme, R.attr.pal_primary_fill);
-        tonalButton = over(AppColors.get(theme, R.attr.pal_button_tonal), surface);
+        tonalButton = AppColors.over(AppColors.get(theme, R.attr.pal_button_tonal), surface);
         tonalButtonText = AppColors.get(theme, R.attr.pal_button_tonal_text);
         heroStart = AppColors.get(theme, R.attr.pal_hero_start);
         heroCenter = AppColors.get(theme, R.attr.pal_hero_center);
         heroEnd = AppColors.get(theme, R.attr.pal_hero_end);
-        tileGood = over(AppColors.get(theme, R.attr.pal_status_value_green_bg), surface);
-        tileWarn = over(AppColors.get(theme, R.attr.pal_status_value_yellow_bg), surface);
-        tileBad = over(AppColors.get(theme, R.attr.pal_status_value_red_bg), surface);
-        tileNeutral = over(AppColors.get(theme, R.attr.pal_status_value_neutral_bg), surface);
+        tileGood = AppColors.over(AppColors.get(theme, R.attr.pal_status_value_green_bg), surface);
+        tileWarn = AppColors.over(AppColors.get(theme, R.attr.pal_status_value_yellow_bg), surface);
+        tileBad = AppColors.over(AppColors.get(theme, R.attr.pal_status_value_red_bg), surface);
+        tileNeutral = AppColors.over(AppColors.get(theme, R.attr.pal_status_value_neutral_bg), surface);
         good = AppColors.get(theme, R.attr.pal_badge_text_green);
         warn = AppColors.get(theme, R.attr.pal_badge_text_yellow);
         bad = AppColors.get(theme, R.attr.pal_badge_text_red);
@@ -275,14 +275,6 @@ final class ThemePreviewView extends View {
         paint.setColor(color);
         canvas.drawRoundRect(bounds, radius, radius, paint);
         paint.setStyle(Paint.Style.FILL);
-    }
-
-    private static int over(int tint, int base) {
-        float a = Color.alpha(tint) / 255f;
-        return Color.rgb(
-                Math.round(Color.red(tint) * a + Color.red(base) * (1f - a)),
-                Math.round(Color.green(tint) * a + Color.green(base) * (1f - a)),
-                Math.round(Color.blue(tint) * a + Color.blue(base) * (1f - a)));
     }
 
     private static int withAlpha(int color, float alpha) {
