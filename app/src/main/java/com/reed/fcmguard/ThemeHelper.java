@@ -1,6 +1,7 @@
 package com.reed.fcmguard;
 
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.content.res.Configuration;
 
 public final class ThemeHelper {
@@ -14,6 +15,10 @@ public final class ThemeHelper {
     public static final String MODE_DARK = "dark";
 
     private ThemeHelper() {}
+
+    private static SharedPreferences prefs(Context context) {
+        return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+    }
 
     /**
      * Applies only a local Configuration override. No service, timer, receiver, or
@@ -32,7 +37,7 @@ public final class ThemeHelper {
     }
 
     public static String getMode(Context context) {
-        String mode = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        String mode = prefs(context)
                 .getString(KEY_MODE, MODE_SYSTEM);
         if (MODE_LIGHT.equals(mode) || MODE_DARK.equals(mode)) return mode;
         return MODE_SYSTEM;
@@ -42,34 +47,32 @@ public final class ThemeHelper {
         String normalized = MODE_LIGHT.equals(mode) || MODE_DARK.equals(mode)
                 ? mode
                 : MODE_SYSTEM;
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        prefs(context)
                 .edit()
                 .putString(KEY_MODE, normalized)
                 .apply();
     }
 
-    /** Id of the selected colour palette (see {@link Palettes}). */
-    public static String getPalette(Context context) {
-        String id = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-                .getString(KEY_PALETTE, Palettes.DEFAULT);
-        return Palettes.IDS[Palettes.indexOf(id)];
+    /** The selected colour palette; an unknown saved id reads as the default. */
+    static Palettes.Palette getPalette(Context context) {
+        return Palettes.byId(prefs(context).getString(KEY_PALETTE, Palettes.DEFAULT.id));
     }
 
-    public static void setPalette(Context context, String id) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    static void setPalette(Context context, Palettes.Palette palette) {
+        prefs(context)
                 .edit()
-                .putString(KEY_PALETTE, Palettes.IDS[Palettes.indexOf(id)])
+                .putString(KEY_PALETTE, palette.id)
                 .apply();
     }
 
     /** HyperOS advanced material; on by default and only effective where supported. */
     public static boolean isGlassEnabled(Context context) {
-        return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        return prefs(context)
                 .getBoolean(KEY_GLASS, true);
     }
 
     public static void setGlassEnabled(Context context, boolean enabled) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        prefs(context)
                 .edit()
                 .putBoolean(KEY_GLASS, enabled)
                 .apply();

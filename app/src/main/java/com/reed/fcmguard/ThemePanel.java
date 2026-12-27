@@ -225,7 +225,7 @@ final class ThemePanel {
         column.addView(carousel, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-        int count = Palettes.IDS.length;
+        int count = Palettes.ALL.size();
         previews = new ThemePreviewView[count];
         names = new TextView[count];
         for (int i = 0; i < count; i++) {
@@ -234,7 +234,7 @@ final class ThemePanel {
             if (i > 0) cellParams.leftMargin = gap;
             strip.addView(makeCell(i), cellParams);
         }
-        int current = Palettes.current(activity);
+        int current = Palettes.currentIndex(activity);
         select(current);
         // Restored scroll (after a theme switch) keeps the strip where it was, so the
         // crossfade lines up; a fresh open shows the current theme second from the left.
@@ -261,12 +261,13 @@ final class ThemePanel {
 
     private View makeCell(int index) {
         Context context = activity;
+        Palettes.Palette palette = Palettes.ALL.get(index);
         LinearLayout cell = new LinearLayout(context);
         cell.setOrientation(LinearLayout.VERTICAL);
         cell.setGravity(Gravity.CENTER_HORIZONTAL);
         cell.setClickable(true);
         cell.setFocusable(true);
-        cell.setContentDescription(activity.getString(Palettes.NAMES[index]));
+        cell.setContentDescription(activity.getString(palette.nameRes));
         cell.setOnClickListener(v -> listener.onThemePicked(index));
         cell.setOnTouchListener((v, event) -> {
             int action = event.getActionMasked();
@@ -282,7 +283,7 @@ final class ThemePanel {
         // The theme's colours, in the current light/dark mode: AppTheme + its overlay.
         Resources.Theme theme = activity.getResources().newTheme();
         theme.applyStyle(R.style.AppTheme, true);
-        theme.applyStyle(Palettes.STYLES[index], true);
+        theme.applyStyle(palette.style, true);
         ThemePreviewView preview = new ThemePreviewView(context);
         preview.setTheme(theme);
         cell.addView(preview, new LinearLayout.LayoutParams(
@@ -290,7 +291,7 @@ final class ThemePanel {
         previews[index] = preview;
 
         TextView name = new TextView(context);
-        name.setText(Palettes.NAMES[index]);
+        name.setText(palette.nameRes);
         name.setTextSize(13.5f);
         name.setGravity(Gravity.CENTER);
         name.setSingleLine(true);

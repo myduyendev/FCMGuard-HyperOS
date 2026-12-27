@@ -132,7 +132,7 @@ public class MainActivity extends Activity {
 
     @Override protected void onCreate(Bundle savedInstanceState) {
         // The palette overlays the pal_* colours of AppTheme before anything is inflated.
-        getTheme().applyStyle(Palettes.STYLES[Palettes.current(this)], true);
+        getTheme().applyStyle(ThemeHelper.getPalette(this).style, true);
         super.onCreate(savedInstanceState);
         shownNightMode = getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
         // A recreated activity can keep its window, so set the background explicitly.
@@ -308,9 +308,8 @@ public class MainActivity extends Activity {
     }
 
     private void setupThemePicker() {
-        int index = Palettes.current(this);
-        themeButton.setContentDescription(
-                getString(R.string.theme_title) + ": " + getString(Palettes.NAMES[index]));
+        themeButton.setContentDescription(getString(R.string.theme_title) + ": "
+                + getString(ThemeHelper.getPalette(this).nameRes));
         themePanel = new ThemePanel(this, themeButton, this::onThemePicked);
         themeButton.setOnClickListener(v -> themePanel.show(true));
     }
@@ -320,8 +319,8 @@ public class MainActivity extends Activity {
      * crossfade and the panel comes back, so themes can be compared one after another.
      */
     private void onThemePicked(int index) {
-        if (index == Palettes.current(this)) return;
-        ThemeHelper.setPalette(this, Palettes.IDS[index]);
+        if (index == Palettes.currentIndex(this)) return;
+        ThemeHelper.setPalette(this, Palettes.ALL.get(index));
         themePanel.select(index);
         PageTransition.recreate(this);
     }
