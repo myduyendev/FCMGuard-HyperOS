@@ -103,6 +103,8 @@ public class MainActivity extends Activity {
 
     /** FCM Guard's own Autostart state, read off the UI thread; null until the first read. */
     private AutostartStatusReader.Status selfAutostart;
+    /** The open diagnostics report dialog, dismissed in onDestroy so its window never leaks. */
+    private AlertDialog reportDialog;
     private String lastStatusMessage;
 
     /** Pauses or resumes the glass when Battery saver is toggled while the page is open. */
@@ -199,6 +201,10 @@ public class MainActivity extends Activity {
     }
 
     @Override protected void onDestroy() {
+        if (reportDialog != null) {
+            reportDialog.dismiss();
+            reportDialog = null;
+        }
         fcmScan.cancel();
         backgroundExecutor.shutdownNow();
         uiHandler.removeCallbacksAndMessages(null);
@@ -763,6 +769,7 @@ public class MainActivity extends Activity {
         ScrollView scroll = new ScrollView(this);
         scroll.addView(body);
 
+        if (reportDialog != null) reportDialog.dismiss();
         String[] report = new String[1];
         AlertDialog dialog = new AlertDialog.Builder(this, R.style.FcmAlertDialog)
                 .setTitle(R.string.diagnostics_report_title)
@@ -770,6 +777,10 @@ public class MainActivity extends Activity {
                 .setPositiveButton(R.string.diagnostics_report_copy, (d, which) -> copyReport(report[0]))
                 .setNegativeButton(R.string.diagnostics_report_close, null)
                 .create();
+        dialog.setOnDismissListener(d -> {
+            if (reportDialog == d) reportDialog = null;
+        });
+        reportDialog = dialog;
         dialog.show();
         Button copy = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
         copy.setEnabled(false);
