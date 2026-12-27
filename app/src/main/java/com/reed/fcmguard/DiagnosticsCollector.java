@@ -1,6 +1,15 @@
 package com.reed.fcmguard;
 
+import android.app.ActivityManager;
+import android.app.AppOpsManager;
+import android.app.NotificationChannel;
 import android.app.NotificationManager;
+import android.app.usage.UsageStatsManager;
+import android.content.Intent;
+import android.content.IntentFilter;
+import android.content.res.Configuration;
+import android.os.BatteryManager;
+import android.os.SystemClock;
 import android.content.Context;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageInfo;
@@ -16,6 +25,7 @@ import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
+import java.util.TimeZone;
 
 /**
  * Reads one {@link DiagnosticsReport.Snapshot} from the device. Package-manager, AppOps
@@ -24,6 +34,8 @@ import java.util.Locale;
  */
 final class DiagnosticsCollector {
     private static final String GMS = "com.google.android.gms";
+    /** AppOpsManager.OPSTR_RUN_ANY_IN_BACKGROUND (hidden constant, public string op). */
+    private static final String OP_RUN_ANY_IN_BACKGROUND = "android:run_any_in_background";
 
     private interface Read<T> {
         T get() throws Exception;
@@ -69,6 +81,26 @@ final class DiagnosticsCollector {
         s.buildIncremental = Build.VERSION.INCREMENTAL;
         s.miuiRegion = HyperOsMaterial.readProperty("ro.miui.region");
         s.modDevice = HyperOsMaterial.readProperty("ro.product.mod_device");
+        s.locale = read(() -> Locale.getDefault().toLanguageTag());
+        s.timeZone = read(() -> TimeZone.getDefault().getID());
+        Configuration config = read(() -> app.getResources().getConfiguration());
+        if (config != null) {
+            if (config.screenWidthDp != Configuration.SCREEN_WIDTH_DP_UNDEFINED &&
+                    config.screenHeightDp != Configuration.SCREEN_HEIGHT_DP_UNDEFINED) {
+                s.screenWidthDp = config.screenWidthDp;
+                s.screenHeightDp = config.screenHeightDp;
+            }
+            if (config.densityDpi != Configuration.DENSITY_DPI_UNDEFINED) s.densityDpi = config.densityDpi;
+        }
+        s.totalRamBytes = read(() -> {
+            ActivityManager am = (ActivityManager) app.getSystemService(Context.ACTIVITY_SERVICE);
+            ActivityManager.MemoryInfo info = new ActivityManager.MemoryInfo();
+            am.getMemoryInfo(info);
+            return info.totalMem > 0 ? info.totalMem : null;
+        });
+        long uptime = SystemClock.elapsedRealtime();
+        s.uptimeMillis = uptime;
+        s.lastBootMillis = System.currentTimeMillis() - uptime;
 
         s.settingsKey = read(() -> SettingsGuard.getConfiguredKey(app));
         s.requiredItem = read(() -> SettingsGuard.getConfiguredRequiredItem(app));
@@ -91,6 +123,23 @@ final class DiagnosticsCollector {
                     app.getSystemService(NotificationManager.class).areNotificationsEnabled());
         }
 
+        s.serviceRunning = GuardRunState.SERVICE.isRunning();
+        s.serviceRunningSince = GuardRunState.SERVICE.runningSince();
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            Reading<NotificationChannel> channel = attempt(() -> app.getSystemService(NotificationManager.class)
+                    .getNotificationChannel(GuardService.CHANNEL_ID));
+            if (channel != null) {
+                s.notificationChannelPresent = channel.value != null;
+                if (channel.value != null) s.notificationChannelImportance = channel.value.getImportance();
+            }
+        }
+        if (Build.VERSION.SDK_INT >= 33) {
+            s.postNotificationsGranted = read(() -> app.checkSelfPermission(
+                    "android.permission.POST_NOTIFICATIONS") == PackageManager.PERMISSION_GRANTED);
+        } else {
+            s.postNotificationsGranted = true; // no runtime permission before Android 13
+        }
+
         s.selfAutostart = AutostartStatusReader.check(app, self);
         s.selfAutostartCard = cardAutostart;
         s.vendorAutostartQueryAvailable = AutostartStatusReader.isVendorQueryAvailable(app, self);
@@ -101,6 +150,9 @@ final class DiagnosticsCollector {
             s.gmsEnabled = read(() -> gms.applicationInfo.enabled);
             s.gmsVersionName = gms.versionName;
             s.gmsVersionCode = versionCode(gms);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                s.gmsBackgroundRestricted = read(() -> backgroundRestrictedByAppOps(app, gms.applicationInfo.uid));
+            }
         } catch (PackageManager.NameNotFoundException e) {
             s.gmsInstalled = false;
         } catch (Throwable ignored) {
@@ -112,7 +164,24 @@ final class DiagnosticsCollector {
             s.batterySaver = read(power::isPowerSaveMode);
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                 s.ignoringBatteryOptimizations = read(() -> power.isIgnoringBatteryOptimizations(self));
+                s.gmsIgnoringBatteryOptimizations = Boolean.TRUE.equals(s.gmsInstalled)
+                        ? read(() -> power.isIgnoringBatteryOptimizations(GMS)) : null;
+                s.deviceIdle = read(power::isDeviceIdleMode);
             }
+        }
+        Intent battery = read(() -> app.registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED)));
+        if (battery != null) {
+            int level = battery.getIntExtra(BatteryManager.EXTRA_LEVEL, -1);
+            int scale = battery.getIntExtra(BatteryManager.EXTRA_SCALE, -1);
+            if (level >= 0 && scale > 0) s.batteryLevelPercent = Math.round(level * 100f / scale);
+            int status = battery.getIntExtra(BatteryManager.EXTRA_STATUS, -1);
+            if (status >= 0) s.batteryStatus = status;
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            s.standbyBucket = read(() -> ((UsageStatsManager) app.getSystemService(Context.USAGE_STATS_SERVICE))
+                    .getAppStandbyBucket());
+            s.backgroundRestricted = read(() -> ((ActivityManager) app.getSystemService(Context.ACTIVITY_SERVICE))
+                    .isBackgroundRestricted());
         }
 
         s.glassDeviceSupported = read(HyperOsMaterial::isDeviceSupported);
@@ -149,6 +218,19 @@ final class DiagnosticsCollector {
         } catch (Throwable ignored) {
             return null;
         }
+    }
+
+    /**
+     * The user's "restrict background activity" switch for another app, read from its
+     * app op (no permission needed to check). Null when the mode is neither allowed nor ignored.
+     */
+    @SuppressWarnings("deprecation")
+    private static Boolean backgroundRestrictedByAppOps(Context app, int uid) {
+        AppOpsManager ops = (AppOpsManager) app.getSystemService(Context.APP_OPS_SERVICE);
+        int mode = ops.checkOpNoThrow(OP_RUN_ANY_IN_BACKGROUND, uid, GMS);
+        if (mode == AppOpsManager.MODE_ALLOWED) return false;
+        if (mode == AppOpsManager.MODE_IGNORED) return true;
+        return null;
     }
 
     @SuppressWarnings("deprecation")
