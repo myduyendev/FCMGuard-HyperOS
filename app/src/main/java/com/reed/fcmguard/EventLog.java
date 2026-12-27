@@ -1,18 +1,29 @@
 package com.reed.fcmguard;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.List;
 import java.util.Locale;
 import java.util.TimeZone;
+import java.util.concurrent.Executor;
 
-/** A small, capped history of what FCM Guard did and saw. Plain Java; storage is injected. */
+/**
+ * A small, capped history of what FCM Guard did and saw. Plain Java; storage and the
+ * background executor are injected.
+ *
+ * <p>The in-memory list is updated synchronously, so {@link #lines()} and {@link #report}
+ * always show every recorded event in order. Storage work (the initial load, appends and
+ * rewrites) runs on {@code io}, which must run tasks one at a time in submission order.
+ * {@link #recordNow} is the exception: it persists before returning, for the crash handler.
+ */
 public final class EventLog {
     /** Where lines persist. Lines are stored oldest first. */
     public interface Storage {
         List<String> load();
         void append(String line);
-        void replace(List<String> lines);
+        /** Replaces everything with {@code lines}; false when the rewrite failed. */
+        boolean replace(List<String> lines);
     }
 
     public interface Clock {
@@ -26,46 +37,66 @@ public final class EventLog {
     private final int cap;
     private final Clock clock;
     private final TimeZone zone;
-    private List<String> lines;
+    private final Executor io;
+    private final Runnable drainTask = this::drain;
+
+    // Guarded by this.
+    /** Entries oldest first; before the load finishes, only those recorded since start. */
+    private final List<String> lines = new ArrayList<>();
+    private boolean loaded;
+    /** Storage work not yet done, oldest first. */
+    private final ArrayDeque<Write> pending = new ArrayDeque<>();
+    /** Sequence number of the newest entry in {@link #lines}. */
+    private long lastSeq;
+
+    /** Serialises storage access; taken before {@code this} when both are needed. */
+    private final Object ioLock = new Object();
+    // Guarded by ioLock.
     /** Lines currently in storage; may exceed the cap until the next rewrite. */
     private int storedCount;
+    /** Every entry up to this sequence number is already in storage. */
+    private long persistedSeq;
 
-    public EventLog(Storage storage, int cap, Clock clock, TimeZone zone) {
+    public EventLog(Storage storage, int cap, Clock clock, TimeZone zone, Executor io) {
         this.storage = storage;
         this.cap = cap;
         this.clock = clock;
         this.zone = zone;
+        this.io = io;
+        io.execute(drainTask);
     }
 
-    /** Records one event; {@code details} alternates key, value. */
-    public synchronized void record(String event, String... details) {
-        String line = formatLine(clock.now(), zone, event, details);
-        List<String> current = loaded();
-        current.add(line);
-        dropOldest(current);
-        // Appending is the cheap common path. The file may hold up to 2 x cap lines; only
-        // then is it rewritten with the newest cap lines, so a rewrite happens once per
-        // cap events at most.
-        if (storedCount + 1 > 2 * cap) {
-            storage.replace(new ArrayList<>(current));
-            storedCount = current.size();
-        } else {
-            storage.append(line);
-            storedCount++;
-        }
+    /** Records one event; {@code details} alternates key, value. Storage is written later. */
+    public void record(String event, String... details) {
+        enqueue(formatLine(clock.now(), zone, event, details));
+        io.execute(drainTask);
+    }
+
+    /**
+     * Records one event and writes it, and everything still pending, before returning.
+     * For the uncaught-exception handler: the process is about to die.
+     */
+    public void recordNow(String event, String... details) {
+        enqueue(formatLine(clock.now(), zone, event, details));
+        drain();
     }
 
     /** Empties the log, leaving a single "log_cleared" entry. */
-    public synchronized void clear() {
-        lines = new ArrayList<>();
-        lines.add(formatLine(clock.now(), zone, "log_cleared"));
-        storage.replace(new ArrayList<>(lines));
-        storedCount = lines.size();
+    public void clear() {
+        ensureLoaded();
+        synchronized (this) {
+            lines.clear();
+            pending.clear();
+            lines.add(formatLine(clock.now(), zone, "log_cleared"));
+            lastSeq++;
+            pending.add(Write.rewrite(lastSeq));
+        }
+        io.execute(drainTask);
     }
 
     /** The copyable text: a short header (version, count, time span), then the entries. */
-    public synchronized String report(String appVersion) {
-        List<String> current = loaded();
+    public String report(String appVersion) {
+        List<String> current = lines();
         StringBuilder sb = new StringBuilder(128 + current.size() * 80);
         sb.append("[event log]\n");
         sb.append("app_version: ").append(appVersion == null ? "unknown" : appVersion).append('\n');
@@ -79,23 +110,98 @@ public final class EventLog {
         return sb.toString();
     }
 
+    /** A copy of the entries, oldest first. Loads the stored log first if not done yet. */
+    public List<String> lines() {
+        ensureLoaded();
+        synchronized (this) {
+            return new ArrayList<>(lines);
+        }
+    }
+
+    private synchronized void enqueue(String line) {
+        lines.add(line);
+        dropOldest(lines);
+        lastSeq++;
+        pending.add(Write.append(lastSeq, line));
+    }
+
+    /** Reads storage once and puts the stored entries before those recorded since start. */
+    private void ensureLoaded() {
+        synchronized (this) {
+            if (loaded) return;
+        }
+        synchronized (ioLock) {
+            synchronized (this) {
+                if (loaded) return;
+            }
+            // Nothing has been written yet (every write runs after this), so storage holds
+            // exactly the entries of earlier processes.
+            List<String> stored = storage.load();
+            storedCount = stored.size();
+            synchronized (this) {
+                lines.addAll(0, stored);
+                dropOldest(lines);
+                loaded = true;
+            }
+        }
+    }
+
+    /** Does all pending storage work, in order. Runs on {@code io} or in {@link #recordNow}. */
+    private void drain() {
+        synchronized (ioLock) {
+            ensureLoaded();
+            while (true) {
+                Write write;
+                synchronized (this) {
+                    write = pending.poll();
+                }
+                if (write == null) return;
+                if (write.seq <= persistedSeq) continue; // already in a rewrite
+                // Appending is the cheap common path. Storage may hold up to 2 x cap lines;
+                // only then is it rewritten with the newest cap, so a rewrite happens once
+                // per cap events at most.
+                if (write.line == null || storedCount + 1 > 2 * cap) {
+                    if (rewrite()) continue;
+                    if (write.line == null) continue;
+                }
+                storage.append(write.line);
+                storedCount++;
+                persistedSeq = write.seq;
+            }
+        }
+    }
+
+    /** Rewrites storage with the current entries. Called with ioLock held. */
+    private boolean rewrite() {
+        List<String> snapshot;
+        long seq;
+        synchronized (this) {
+            snapshot = new ArrayList<>(lines);
+            seq = lastSeq;
+        }
+        if (!storage.replace(snapshot)) return false;
+        storedCount = snapshot.size();
+        persistedSeq = seq;
+        return true;
+    }
+
+    /** One unit of storage work: append {@code line}, or rewrite everything when null. */
+    private static final class Write {
+        final long seq;
+        final String line;
+
+        private Write(long seq, String line) {
+            this.seq = seq;
+            this.line = line;
+        }
+
+        static Write append(long seq, String line) { return new Write(seq, line); }
+        static Write rewrite(long seq) { return new Write(seq, null); }
+    }
+
     private static String timeOf(String line) {
         int space = line.indexOf(' ');
         return space < 0 ? line : line.substring(0, space);
-    }
-
-    /** A copy of the entries, oldest first. */
-    public synchronized List<String> lines() {
-        return new ArrayList<>(loaded());
-    }
-
-    private List<String> loaded() {
-        if (lines == null) {
-            lines = new ArrayList<>(storage.load());
-            storedCount = lines.size();
-            dropOldest(lines);
-        }
-        return lines;
     }
 
     private void dropOldest(List<String> list) {

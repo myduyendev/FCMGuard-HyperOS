@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.TimeZone;
+import java.util.concurrent.Executor;
 import org.junit.Test;
 
 public class EventLogTest {
@@ -28,7 +29,7 @@ public class EventLogTest {
     @Test public void recordedEventsReadBackOldestFirst() {
         MemoryStorage storage = new MemoryStorage();
         long[] now = {T0};
-        EventLog log = new EventLog(storage, 500, () -> now[0], HANOI);
+        EventLog log = new EventLog(storage, 500, () -> now[0], HANOI, Runnable::run);
         log.record("service_created");
         now[0] += 1000;
         log.record("foreground", "state", "on");
@@ -40,7 +41,7 @@ public class EventLogTest {
 
     @Test public void capKeepsOnlyTheNewestEntries() {
         MemoryStorage storage = new MemoryStorage();
-        EventLog log = new EventLog(storage, 3, () -> T0, HANOI);
+        EventLog log = new EventLog(storage, 3, () -> T0, HANOI, Runnable::run);
         for (int i = 1; i <= 5; i++) log.record("e" + i);
 
         assertEquals(Arrays.asList(
@@ -52,10 +53,10 @@ public class EventLogTest {
     /** A new process (or a reboot) reads the same entries back, in order, still capped. */
     @Test public void reloadFromStorageKeepsOrderAndCap() {
         MemoryStorage storage = new MemoryStorage();
-        EventLog first = new EventLog(storage, 3, () -> T0, HANOI);
+        EventLog first = new EventLog(storage, 3, () -> T0, HANOI, Runnable::run);
         for (int i = 1; i <= 5; i++) first.record("e" + i);
 
-        EventLog second = new EventLog(storage, 3, () -> T0, HANOI);
+        EventLog second = new EventLog(storage, 3, () -> T0, HANOI, Runnable::run);
         second.record("e6");
 
         assertEquals(Arrays.asList(
@@ -67,7 +68,7 @@ public class EventLogTest {
     /** The guard runs for days: storage must stay bounded however many events arrive. */
     @Test public void storageNeverGrowsPastTwiceTheCap() {
         MemoryStorage storage = new MemoryStorage();
-        EventLog log = new EventLog(storage, 10, () -> T0, HANOI);
+        EventLog log = new EventLog(storage, 10, () -> T0, HANOI, Runnable::run);
         for (int i = 0; i < 1000; i++) {
             log.record("e" + i);
             assertTrue(storage.stored.size() <= 20);
@@ -77,19 +78,109 @@ public class EventLogTest {
 
     @Test public void clearLeavesOnlyTheClearedLineAlsoAfterReload() {
         MemoryStorage storage = new MemoryStorage();
-        EventLog log = new EventLog(storage, 500, () -> T0, HANOI);
+        EventLog log = new EventLog(storage, 500, () -> T0, HANOI, Runnable::run);
         log.record("e1");
         log.record("e2");
         log.clear();
 
         List<String> expected = Arrays.asList("2026-12-27T14:03:05.123+07:00 log_cleared");
         assertEquals(expected, log.lines());
-        assertEquals(expected, new EventLog(storage, 500, () -> T0, HANOI).lines());
+        assertEquals(expected, new EventLog(storage, 500, () -> T0, HANOI, Runnable::run).lines());
+    }
+
+    /** Writes run on the background executor; the in-memory view is updated at once. */
+    @Test public void recordIsVisibleBeforeTheBackgroundWriteRuns() {
+        MemoryStorage storage = new MemoryStorage();
+        QueuedExecutor io = new QueuedExecutor();
+        EventLog log = new EventLog(storage, 500, () -> T0, HANOI, io);
+        log.record("e1");
+        log.record("e2");
+
+        assertEquals(Arrays.asList(
+                "2026-12-27T14:03:05.123+07:00 e1",
+                "2026-12-27T14:03:05.123+07:00 e2"), log.lines());
+        assertTrue(storage.stored.isEmpty());
+
+        io.runAll();
+        assertEquals(log.lines(), storage.stored);
+    }
+
+    /** Events recorded while the stored log is still loading come after the stored ones. */
+    @Test public void eventsRecordedBeforeTheLoadFinishesFollowTheStoredOnes() {
+        MemoryStorage storage = new MemoryStorage();
+        storage.stored.add("old1");
+        storage.stored.add("old2");
+        QueuedExecutor io = new QueuedExecutor();
+        EventLog log = new EventLog(storage, 500, () -> T0, HANOI, io);
+        log.record("e3");
+
+        List<String> expected = Arrays.asList("old1", "old2", "2026-12-27T14:03:05.123+07:00 e3");
+        assertEquals(expected, log.lines());
+        io.runAll();
+        assertEquals(expected, log.lines());
+        assertEquals(expected, storage.stored);
+    }
+
+    @Test public void backgroundLoadAloneFillsTheLog() {
+        MemoryStorage storage = new MemoryStorage();
+        storage.stored.add("old1");
+        QueuedExecutor io = new QueuedExecutor();
+        EventLog log = new EventLog(storage, 500, () -> T0, HANOI, io);
+        io.runAll();
+        log.record("e2");
+        io.runAll();
+
+        assertEquals(Arrays.asList("old1", "2026-12-27T14:03:05.123+07:00 e2"), storage.stored);
+    }
+
+    /** A rewrite that fails must not lose the line nor pretend the file was trimmed. */
+    @Test public void failedRewriteKeepsAppendingAndRetriesLater() {
+        MemoryStorage storage = new MemoryStorage();
+        storage.replaceWorks = false;
+        EventLog log = new EventLog(storage, 2, () -> T0, HANOI, Runnable::run);
+        for (int i = 1; i <= 6; i++) log.record("e" + i);
+        assertEquals(6, storage.stored.size());
+
+        storage.replaceWorks = true;
+        log.record("e7");
+        assertEquals(Arrays.asList(
+                "2026-12-27T14:03:05.123+07:00 e6",
+                "2026-12-27T14:03:05.123+07:00 e7"), storage.stored);
+    }
+
+    /** The crash handler runs while the process dies: its line must hit storage at once. */
+    @Test public void recordNowPersistsEverythingPendingBeforeReturning() {
+        MemoryStorage storage = new MemoryStorage();
+        QueuedExecutor io = new QueuedExecutor();
+        EventLog log = new EventLog(storage, 500, () -> T0, HANOI, io);
+        log.record("e1");
+        log.recordNow("crash", "class", "X");
+
+        assertEquals(Arrays.asList(
+                "2026-12-27T14:03:05.123+07:00 e1",
+                "2026-12-27T14:03:05.123+07:00 crash class=X"), storage.stored);
+        io.runAll();
+        assertEquals(2, storage.stored.size());
+    }
+
+    @Test public void clearDropsWritesStillPending() {
+        MemoryStorage storage = new MemoryStorage();
+        QueuedExecutor io = new QueuedExecutor();
+        EventLog log = new EventLog(storage, 500, () -> T0, HANOI, io);
+        io.runAll();
+        log.record("e1");
+        log.clear();
+        log.record("e2");
+        io.runAll();
+
+        assertEquals(Arrays.asList(
+                "2026-12-27T14:03:05.123+07:00 log_cleared",
+                "2026-12-27T14:03:05.123+07:00 e2"), storage.stored);
     }
 
     @Test public void reportHasHeaderThenEntriesNewestLast() {
         long[] now = {T0};
-        EventLog log = new EventLog(new MemoryStorage(), 500, () -> now[0], HANOI);
+        EventLog log = new EventLog(new MemoryStorage(), 500, () -> now[0], HANOI, Runnable::run);
         log.record("boot", "action", "BOOT_COMPLETED");
         now[0] += 60_000;
         log.record("service_created");
@@ -106,7 +197,7 @@ public class EventLogTest {
     }
 
     @Test public void emptyReportSaysNone() {
-        EventLog log = new EventLog(new MemoryStorage(), 500, () -> T0, HANOI);
+        EventLog log = new EventLog(new MemoryStorage(), 500, () -> T0, HANOI, Runnable::run);
         assertEquals(""
                 + "[event log]\n"
                 + "app_version: unknown\n"
@@ -182,12 +273,26 @@ public class EventLogTest {
     /** Stands in for the app-private file: what was written is what a new process reads. */
     static final class MemoryStorage implements EventLog.Storage {
         final List<String> stored = new ArrayList<>();
+        boolean replaceWorks = true;
 
         @Override public List<String> load() { return new ArrayList<>(stored); }
         @Override public void append(String line) { stored.add(line); }
-        @Override public void replace(List<String> lines) {
+        @Override public boolean replace(List<String> lines) {
+            if (!replaceWorks) return false;
             stored.clear();
             stored.addAll(lines);
+            return true;
+        }
+    }
+
+    /** A background thread under the test's control: tasks run only when asked. */
+    static final class QueuedExecutor implements Executor {
+        private final List<Runnable> queue = new ArrayList<>();
+
+        @Override public void execute(Runnable task) { queue.add(task); }
+
+        void runAll() {
+            while (!queue.isEmpty()) queue.remove(0).run();
         }
     }
 }

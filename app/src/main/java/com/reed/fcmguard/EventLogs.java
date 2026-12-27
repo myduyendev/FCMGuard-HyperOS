@@ -2,21 +2,16 @@ package com.reed.fcmguard;
 
 import android.content.Context;
 import android.content.SharedPreferences;
-import java.io.BufferedReader;
 import java.io.File;
-import java.io.FileInputStream;
-import java.io.FileOutputStream;
-import java.io.InputStreamReader;
-import java.io.OutputStream;
-import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.TimeZone;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /**
  * The app's single event log, backed by a file in app-private storage. Every call is
  * best-effort: logging never throws into the caller. Writes are a single small append,
- * made only when an event happens (no timers, no wakeups).
+ * made only when an event happens (no timers, no wakeups), on one background thread so
+ * callers on the UI thread never wait for the disk.
  */
 public final class EventLogs {
     static final int CAP = 500;
@@ -35,9 +30,13 @@ public final class EventLogs {
             if (instance == null) {
                 Context app = context.getApplicationContext();
                 File file = new File(app.getFilesDir(), FILE_NAME);
-                instance = new EventLog(new FileStorage(file), CAP,
-                        System::currentTimeMillis, TimeZone.getDefault());
-                installCrashHandler();
+                ExecutorService io = Executors.newSingleThreadExecutor(task -> {
+                    Thread thread = new Thread(task, "event-log");
+                    thread.setDaemon(true);
+                    return thread;
+                });
+                instance = new EventLog(new EventLogFile(file), CAP,
+                        System::currentTimeMillis, TimeZone.getDefault(), io);
             }
             return instance;
         }
@@ -74,61 +73,20 @@ public final class EventLogs {
         }
     }
 
-    /** Logs an uncaught exception, then lets the previous handler crash the process as usual. */
-    private static void installCrashHandler() {
+    /**
+     * Called once at process start (FcmGuardApp): starts loading the log in the background
+     * and logs any uncaught exception, then lets the previous handler crash the process.
+     */
+    static void installCrashHandler(Context context) {
+        EventLog log = get(context);
         Thread.UncaughtExceptionHandler previous = Thread.getDefaultUncaughtExceptionHandler();
         Thread.setDefaultUncaughtExceptionHandler((thread, error) -> {
             try {
-                EventLog log = instance;
-                if (log != null) log.record("crash", EventLog.crashDetails(thread.getName(), error, 8));
+                // Synchronous: the process dies as soon as the previous handler runs.
+                log.recordNow("crash", EventLog.crashDetails(thread.getName(), error, 8));
             } catch (Throwable ignored) {
             }
             if (previous != null) previous.uncaughtException(thread, error);
         });
-    }
-
-    /** One line per entry, UTF-8. Append for the common path, rewrite via a temp file. */
-    static final class FileStorage implements EventLog.Storage {
-        private final File file;
-
-        FileStorage(File file) {
-            this.file = file;
-        }
-
-        @Override public List<String> load() {
-            List<String> out = new ArrayList<>();
-            if (!file.exists()) return out;
-            try (BufferedReader reader = new BufferedReader(new InputStreamReader(
-                    new FileInputStream(file), StandardCharsets.UTF_8))) {
-                String line;
-                while ((line = reader.readLine()) != null) {
-                    if (!line.isEmpty()) out.add(line);
-                }
-            } catch (Throwable ignored) {
-            }
-            return out;
-        }
-
-        @Override public void append(String line) {
-            try (OutputStream out = new FileOutputStream(file, true)) {
-                out.write((line + "\n").getBytes(StandardCharsets.UTF_8));
-            } catch (Throwable ignored) {
-            }
-        }
-
-        @Override public void replace(List<String> lines) {
-            File tmp = new File(file.getPath() + ".tmp");
-            try (OutputStream out = new FileOutputStream(tmp, false)) {
-                StringBuilder sb = new StringBuilder(lines.size() * 80);
-                for (String line : lines) sb.append(line).append('\n');
-                out.write(sb.toString().getBytes(StandardCharsets.UTF_8));
-            } catch (Throwable ignored) {
-                return;
-            }
-            if (!tmp.renameTo(file)) {
-                file.delete();
-                tmp.renameTo(file);
-            }
-        }
     }
 }
