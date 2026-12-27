@@ -4,6 +4,8 @@ import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.BroadcastReceiver;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
@@ -39,6 +41,7 @@ import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.RadioButton;
 import android.widget.RadioGroup;
+import android.widget.ScrollView;
 import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -470,6 +473,7 @@ public class MainActivity extends Activity {
         });
 
         findViewById(R.id.diagBtn).setOnClickListener(v -> openFcmDiagnostics());
+        findViewById(R.id.diagnosticsReportBtn).setOnClickListener(v -> showDiagnosticsReport());
         scanFcmAppsBtn.setOnClickListener(v -> toggleFcmAppsList());
         findViewById(R.id.openAutostartBtn).setOnClickListener(v -> {
             if (!HyperOsSettings.openAutoStartManager(this)) {
@@ -741,6 +745,61 @@ public class MainActivity extends Activity {
         } catch (Throwable ignored) {}
 
         toast(getString(R.string.diagnostics_unavailable));
+    }
+
+    /**
+     * Shows the diagnostics report and lets the user copy it. The device is read on the
+     * background executor; the dialog says "Collecting" until the report is ready.
+     */
+    private void showDiagnosticsReport() {
+        int pad = Math.round(20 * getResources().getDisplayMetrics().density);
+        TextView body = new TextView(this);
+        body.setText(R.string.diagnostics_report_collecting);
+        body.setTextColor(AppColors.get(this, R.attr.pal_text_primary));
+        body.setTextSize(12);
+        body.setTypeface(Typeface.MONOSPACE);
+        body.setTextIsSelectable(true);
+        body.setPadding(pad, pad / 2, pad, 0);
+        ScrollView scroll = new ScrollView(this);
+        scroll.addView(body);
+
+        String[] report = new String[1];
+        AlertDialog dialog = new AlertDialog.Builder(this, R.style.FcmAlertDialog)
+                .setTitle(R.string.diagnostics_report_title)
+                .setView(scroll)
+                .setPositiveButton(R.string.diagnostics_report_copy, (d, which) -> copyReport(report[0]))
+                .setNegativeButton(R.string.diagnostics_report_close, null)
+                .create();
+        dialog.show();
+        Button copy = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
+        copy.setEnabled(false);
+
+        Context app = getApplicationContext();
+        FcmAppScan.Result lastScan = fcmScan.lastResult();
+        try {
+            backgroundExecutor.execute(() -> {
+                String text = DiagnosticsReport.format(DiagnosticsCollector.collect(app, lastScan));
+                uiHandler.post(() -> {
+                    if (isFinishing() || isDestroyed() || !dialog.isShowing()) return;
+                    report[0] = text;
+                    body.setText(text);
+                    copy.setEnabled(true);
+                });
+            });
+        } catch (java.util.concurrent.RejectedExecutionException ignored) {
+            dialog.dismiss(); // Activity is being destroyed.
+        }
+    }
+
+    private void copyReport(String text) {
+        if (text == null) return;
+        try {
+            ClipboardManager clipboard = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+            clipboard.setPrimaryClip(ClipData.newPlainText(getString(R.string.diagnostics_report_title), text));
+            toast(getString(R.string.diagnostics_report_copied));
+        } catch (Throwable t) {
+            toast(t.getClass().getSimpleName());
+        }
     }
 
     private boolean startGooglePlayServicesActivity(String className) {

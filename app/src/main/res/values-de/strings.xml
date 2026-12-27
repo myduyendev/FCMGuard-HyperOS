@@ -9,6 +9,12 @@
     <string name="protect_now">Schützen</string>
     <string name="wake_fcm">FCM jetzt aktivieren</string>
     <string name="open_fcm_diag">FCM-Diagnose öffnen</string>
+    <string name="diagnostics_report">Diagnosebericht</string>
+    <string name="diagnostics_report_title">Diagnosebericht</string>
+    <string name="diagnostics_report_copy">Kopieren</string>
+    <string name="diagnostics_report_copied">Bericht kopiert</string>
+    <string name="diagnostics_report_collecting">Wird gesammelt…</string>
+    <string name="diagnostics_report_close">Schließen</string>
     <string name="status_title">Status</string>
     <string name="current_value_title">Aktueller Wert der Ausnahmeliste</string>
     <string name="language">Sprache</string>

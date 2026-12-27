@@ -9,6 +9,12 @@
     <string name="protect_now">지금 보호</string>
     <string name="wake_fcm">FCM &#xC9C0;&#xAE08; &#xB2E4;&#xC2DC; &#xC5F0;&#xACB0;</string>
     <string name="open_fcm_diag">FCM &#xC9C4;&#xB2E8; &#xC5F4;&#xAE30;</string>
+    <string name="diagnostics_report">진단 보고서</string>
+    <string name="diagnostics_report_title">진단 보고서</string>
+    <string name="diagnostics_report_copy">복사</string>
+    <string name="diagnostics_report_copied">보고서를 복사했습니다</string>
+    <string name="diagnostics_report_collecting">수집 중…</string>
+    <string name="diagnostics_report_close">닫기</string>
     <string name="status_title">&#xC0C1;&#xD0DC;</string>
     <string name="current_value_title">&#xD604;&#xC7AC; &#xD5C8;&#xC6A9; &#xBAA9;&#xB85D; &#xAC12;</string>
     <string name="language">&#xC5B8;&#xC5B4;</string>

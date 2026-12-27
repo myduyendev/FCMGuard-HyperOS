@@ -9,6 +9,12 @@
     <string name="protect_now">Защитить</string>
     <string name="wake_fcm">Активировать FCM</string>
     <string name="open_fcm_diag">Открыть диагностику FCM</string>
+    <string name="diagnostics_report">Диагностический отчёт</string>
+    <string name="diagnostics_report_title">Диагностический отчёт</string>
+    <string name="diagnostics_report_copy">Копировать</string>
+    <string name="diagnostics_report_copied">Отчёт скопирован</string>
+    <string name="diagnostics_report_collecting">Сбор данных…</string>
+    <string name="diagnostics_report_close">Закрыть</string>
     <string name="status_title">Состояние</string>
     <string name="current_value_title">Текущее значение списка исключений</string>
     <string name="language">Язык</string>

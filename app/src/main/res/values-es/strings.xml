@@ -9,6 +9,12 @@
     <string name="protect_now">Proteger</string>
     <string name="wake_fcm">Activar FCM ahora</string>
     <string name="open_fcm_diag">Abrir diagnóstico de FCM</string>
+    <string name="diagnostics_report">Informe de diagnóstico</string>
+    <string name="diagnostics_report_title">Informe de diagnóstico</string>
+    <string name="diagnostics_report_copy">Copiar</string>
+    <string name="diagnostics_report_copied">Informe copiado</string>
+    <string name="diagnostics_report_collecting">Recopilando…</string>
+    <string name="diagnostics_report_close">Cerrar</string>
     <string name="status_title">Estado</string>
     <string name="current_value_title">Valor actual de la lista permitida</string>
     <string name="language">Idioma</string>

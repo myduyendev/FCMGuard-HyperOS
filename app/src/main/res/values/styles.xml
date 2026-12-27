@@ -85,4 +85,12 @@
         <item name="android:elevation">0dp</item>
         <item name="android:stateListAnimator">@null</item>
     </style>
+
+    <!-- AlertDialog in the page's palette (AppTheme's Light parent would keep it white in dark themes). -->
+    <style name="FcmAlertDialog" parent="android:style/Theme.Material.Light.Dialog.Alert">
+        <item name="android:colorBackground">?attr/pal_surface</item>
+        <item name="android:textColorPrimary">?attr/pal_text_primary</item>
+        <item name="android:textColorSecondary">?attr/pal_text_secondary</item>
+        <item name="android:colorAccent">?attr/pal_blue</item>
+    </style>
 </resources>

@@ -9,6 +9,12 @@
     <string name="protect_now">立即守护</string>
     <string name="wake_fcm">立即唤醒 FCM</string>
     <string name="open_fcm_diag">打开 FCM 诊断</string>
+    <string name="diagnostics_report">诊断报告</string>
+    <string name="diagnostics_report_title">诊断报告</string>
+    <string name="diagnostics_report_copy">复制</string>
+    <string name="diagnostics_report_copied">已复制报告</string>
+    <string name="diagnostics_report_collecting">正在收集…</string>
+    <string name="diagnostics_report_close">关闭</string>
     <string name="status_title">状态</string>
     <string name="current_value_title">当前白名单值</string>
     <string name="language">语言</string>
