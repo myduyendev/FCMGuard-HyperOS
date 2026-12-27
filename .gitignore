@@ -16,3 +16,7 @@ local.properties
 # Signing
 *.jks
 *.keystore
+
+# Python
+__pycache__/
+*.pyc
