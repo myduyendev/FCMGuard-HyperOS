@@ -3,8 +3,10 @@ package com.reed.fcmguard;
 import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.pm.ActivityInfo;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
@@ -20,6 +22,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.PowerManager;
 import android.provider.Settings;
 import android.text.Spannable;
 import android.text.SpannableStringBuilder;
@@ -98,6 +101,17 @@ public class MainActivity extends Activity {
     });
 
     private final Handler uiHandler = new Handler(Looper.getMainLooper());
+
+    /** FCM Guard's own Autostart state, read off the UI thread; null until the first read. */
+    private AutostartStatusReader.Status selfAutostart;
+    private String lastStatusMessage;
+
+    /** Pauses or resumes the glass when Battery saver is toggled while the page is open. */
+    private final BroadcastReceiver powerSaveReceiver = new BroadcastReceiver() {
+        @Override public void onReceive(Context context, Intent intent) {
+            updateGlassMaterial();
+        }
+    };
     private final Runnable notificationAccessFollowUp = new Runnable() {
         @Override public void run() {
             if (!notificationAccessPending || !hasWindowFocus()) return;
@@ -163,6 +177,7 @@ public class MainActivity extends Activity {
     @Override protected void onPause() {
         // Android is about to recreate the page itself (see PageTransition.captureForRelaunch).
         if (isChangingConfigurations()) PageTransition.captureForRelaunch(this);
+        unregisterReceiver(powerSaveReceiver);
         super.onPause();
     }
 
@@ -179,6 +194,8 @@ public class MainActivity extends Activity {
         // Battery saver may have been toggled while we were away; apply after attach so
         // the vendor blur is set on views that already have a render node.
         dashboard.post(this::updateGlassMaterial);
+        registerReceiver(powerSaveReceiver,
+                new IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED));
     }
 
     @Override protected void onDestroy() {
@@ -831,7 +848,35 @@ public class MainActivity extends Activity {
         }
     }
 
+    /** Renders the status card now, then re-reads FCM Guard's own Autostart in the background. */
     private void refreshStatus(String firstLine) {
+        renderStatus(firstLine);
+        checkSelfAutostart();
+    }
+
+    /**
+     * The Autostart query is a vendor AppOps binder call made by reflection, so it runs on
+     * the background executor. The card is re-rendered only when the state changed.
+     */
+    private void checkSelfAutostart() {
+        Context app = getApplicationContext();
+        String self = getPackageName();
+        try {
+            backgroundExecutor.execute(() -> {
+                AutostartStatusReader.Status status = AutostartStatusReader.check(app, self);
+                uiHandler.post(() -> {
+                    if (isFinishing() || isDestroyed() || status == selfAutostart) return;
+                    selfAutostart = status;
+                    renderStatus(lastStatusMessage);
+                });
+            });
+        } catch (java.util.concurrent.RejectedExecutionException ignored) {
+            // Activity is being destroyed.
+        }
+    }
+
+    private void renderStatus(String firstLine) {
+        lastStatusMessage = firstLine;
         boolean canWrite = Settings.System.canWrite(this);
         boolean enabled = SettingsGuard.isProtectionEnabled(this);
         boolean notification = SettingsGuard.usePersistentNotification(this);
@@ -843,9 +888,9 @@ public class MainActivity extends Activity {
         notificationSwitch.setChecked(notification);
         suppressSwitchCallbacks = false;
 
-        String self = getPackageName();
-        boolean selfWhitelisted = SettingsGuard.containsPackage(current, self);
-        AutostartStatusReader.Status selfAutostart = AutostartStatusReader.check(this, self);
+        boolean selfWhitelisted = SettingsGuard.containsPackage(current, getPackageName());
+        AutostartStatusReader.Status selfAutostart = this.selfAutostart != null
+                ? this.selfAutostart : AutostartStatusReader.Status.UNKNOWN;
         boolean selfOk = SelfCheck.isOk(selfWhitelisted, selfAutostart);
 
         if (enabled && canWrite && present && selfOk) {
