@@ -31,8 +31,12 @@ final class DiagnosticsCollector {
 
     private DiagnosticsCollector() {}
 
-    /** @param lastScan the FCM app scan of this session, read on the UI thread; may be null */
-    static DiagnosticsReport.Snapshot collect(Context context, FcmAppScan.Result lastScan) {
+    /**
+     * @param lastScan the FCM app scan of this session, read on the UI thread; may be null
+     * @param cardAutostart the Autostart value the status card shows; null before its first reading
+     */
+    static DiagnosticsReport.Snapshot collect(Context context, FcmAppScan.Result lastScan,
+            AutostartStatusReader.Status cardAutostart) {
         final Context app = context.getApplicationContext();
         final String self = app.getPackageName();
         final PackageManager pm = app.getPackageManager();
@@ -92,6 +96,7 @@ final class DiagnosticsCollector {
         }
 
         s.selfAutostart = AutostartStatusReader.check(app, self);
+        s.selfAutostartCard = cardAutostart;
         s.vendorAutostartQueryAvailable = AutostartStatusReader.isVendorQueryAvailable(app, self);
 
         PackageInfo gms = read(() -> pm.getPackageInfo(GMS, 0));

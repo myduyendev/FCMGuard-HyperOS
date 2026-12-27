@@ -199,4 +199,49 @@ public class DiagnosticsReportTest {
         org.junit.Assert.assertTrue(report.contains("\nheadline: Ready\n"));
         org.junit.Assert.assertTrue(report.contains("\nchina_rom: no\n"));
     }
+
+    /**
+     * The headline follows the Autostart value the status card shows, so the pasted report
+     * says what the card said; the live read is still printed, and the card value is added
+     * only when the two disagree.
+     */
+    @Test public void headlineUsesTheCardAutostartAndPrintsItWhenItDiffersFromLive() {
+        DiagnosticsReport.Snapshot s = new DiagnosticsReport.Snapshot();
+        s.canWriteSettings = true;
+        s.requiredItemPresent = true;
+        s.selfWhitelisted = true;
+        s.protectionEnabled = true;
+        s.selfAutostart = AutostartStatusReader.Status.ENABLED;
+        s.selfAutostartCard = AutostartStatusReader.Status.DISABLED;
+        String report = DiagnosticsReport.format(s);
+        org.junit.Assert.assertTrue(report.contains("\nheadline: Needs attention\n"));
+        org.junit.Assert.assertTrue(report.contains(
+                "\n[autostart]\nself: ENABLED\nself_card: DISABLED\nvendor_query_available: unknown\n"));
+    }
+
+    @Test public void cardAutostartMatchingLiveIsNotRepeated() {
+        DiagnosticsReport.Snapshot s = new DiagnosticsReport.Snapshot();
+        s.canWriteSettings = true;
+        s.requiredItemPresent = true;
+        s.selfWhitelisted = true;
+        s.protectionEnabled = true;
+        s.selfAutostart = AutostartStatusReader.Status.DISABLED;
+        s.selfAutostartCard = AutostartStatusReader.Status.DISABLED;
+        String report = DiagnosticsReport.format(s);
+        org.junit.Assert.assertTrue(report.contains("\nheadline: Needs attention\n"));
+        org.junit.Assert.assertFalse(report.contains("self_card"));
+    }
+
+    /** Before the card has its first Autostart reading, the live read decides the headline. */
+    @Test public void withoutACardValueTheLiveAutostartDecidesTheHeadline() {
+        DiagnosticsReport.Snapshot s = new DiagnosticsReport.Snapshot();
+        s.canWriteSettings = true;
+        s.requiredItemPresent = true;
+        s.selfWhitelisted = true;
+        s.protectionEnabled = true;
+        s.selfAutostart = AutostartStatusReader.Status.DISABLED;
+        String report = DiagnosticsReport.format(s);
+        org.junit.Assert.assertTrue(report.contains("\nheadline: Needs attention\n"));
+        org.junit.Assert.assertFalse(report.contains("self_card"));
+    }
 }

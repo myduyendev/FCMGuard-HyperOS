@@ -46,7 +46,10 @@ final class DiagnosticsReport {
         /** The whitelist entries in stored order. */
         java.util.List<String> whitelist;
 
+        /** FCM Guard's own Autostart, read live for this report. */
         AutostartStatusReader.Status selfAutostart;
+        /** The Autostart value the status card shows; null before the card's first reading. */
+        AutostartStatusReader.Status selfAutostartCard;
         Boolean vendorAutostartQueryAvailable;
 
         Boolean gmsInstalled;
@@ -118,6 +121,9 @@ final class DiagnosticsReport {
 
         section(out, "autostart");
         line(out, "self", s.selfAutostart);
+        if (s.selfAutostartCard != null && s.selfAutostartCard != s.selfAutostart) {
+            line(out, "self_card", s.selfAutostartCard);
+        }
         line(out, "vendor_query_available", s.vendorAutostartQueryAvailable);
 
         section(out, "gms");
@@ -149,14 +155,18 @@ final class DiagnosticsReport {
         return out.toString();
     }
 
-    /** Same rule as the status card; unknown when any input could not be read. */
+    /**
+     * Same rule and same Autostart value as the status card (the live read only when the
+     * card has none yet); unknown when any other input could not be read.
+     */
     private static String headline(Snapshot s) {
         if (s.protectionEnabled == null || s.canWriteSettings == null ||
                 s.requiredItemPresent == null || s.selfWhitelisted == null) {
             return null;
         }
-        AutostartStatusReader.Status autostart = s.selfAutostart != null
-                ? s.selfAutostart : AutostartStatusReader.Status.UNKNOWN;
+        AutostartStatusReader.Status autostart = s.selfAutostartCard != null
+                ? s.selfAutostartCard : s.selfAutostart;
+        if (autostart == null) autostart = AutostartStatusReader.Status.UNKNOWN;
         return Headline.of(s.protectionEnabled, s.canWriteSettings, s.requiredItemPresent,
                 s.selfWhitelisted, autostart).reportText;
     }

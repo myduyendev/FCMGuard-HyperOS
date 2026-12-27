@@ -776,9 +776,10 @@ public class MainActivity extends Activity {
 
         Context app = getApplicationContext();
         FcmAppScan.Result lastScan = fcmScan.lastResult();
+        AutostartStatusReader.Status cardAutostart = selfAutostart;
         try {
             backgroundExecutor.execute(() -> {
-                String text = DiagnosticsReport.format(DiagnosticsCollector.collect(app, lastScan));
+                String text = DiagnosticsReport.format(DiagnosticsCollector.collect(app, lastScan, cardAutostart));
                 uiHandler.post(() -> {
                     if (isFinishing() || isDestroyed() || !dialog.isShowing()) return;
                     report[0] = text;
