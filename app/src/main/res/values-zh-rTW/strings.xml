@@ -13,6 +13,7 @@
     <string name="diagnostics_report_title">診斷報告</string>
     <string name="diagnostics_report_copy">複製</string>
     <string name="diagnostics_report_copied">已複製報告</string>
+    <string name="diagnostics_report_copy_failed">無法複製報告</string>
     <string name="diagnostics_report_collecting">正在收集…</string>
     <string name="diagnostics_report_close">關閉</string>
     <string name="status_title">狀態</string>

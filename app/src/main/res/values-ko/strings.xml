@@ -13,6 +13,7 @@
     <string name="diagnostics_report_title">진단 보고서</string>
     <string name="diagnostics_report_copy">복사</string>
     <string name="diagnostics_report_copied">보고서를 복사했습니다</string>
+    <string name="diagnostics_report_copy_failed">보고서를 복사하지 못했습니다</string>
     <string name="diagnostics_report_collecting">수집 중…</string>
     <string name="diagnostics_report_close">닫기</string>
     <string name="status_title">&#xC0C1;&#xD0DC;</string>

@@ -810,7 +810,7 @@ public class MainActivity extends Activity {
             clipboard.setPrimaryClip(ClipData.newPlainText(getString(R.string.diagnostics_report_title), text));
             toast(getString(R.string.diagnostics_report_copied));
         } catch (Throwable t) {
-            toast(t.getClass().getSimpleName());
+            toast(getString(R.string.diagnostics_report_copy_failed));
         }
     }
 

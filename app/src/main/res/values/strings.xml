@@ -13,6 +13,7 @@
     <string name="diagnostics_report_title">Diagnostics report</string>
     <string name="diagnostics_report_copy">Copy</string>
     <string name="diagnostics_report_copied">Report copied</string>
+    <string name="diagnostics_report_copy_failed">Couldn\'t copy the report</string>
     <string name="diagnostics_report_collecting">Collecting…</string>
     <string name="diagnostics_report_close">Close</string>
     <string name="status_title">Status</string>

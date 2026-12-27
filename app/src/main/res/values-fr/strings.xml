@@ -13,6 +13,7 @@
     <string name="diagnostics_report_title">Rapport de diagnostic</string>
     <string name="diagnostics_report_copy">Copier</string>
     <string name="diagnostics_report_copied">Rapport copié</string>
+    <string name="diagnostics_report_copy_failed">Impossible de copier le rapport</string>
     <string name="diagnostics_report_collecting">Collecte en cours…</string>
     <string name="diagnostics_report_close">Fermer</string>
     <string name="status_title">État</string>

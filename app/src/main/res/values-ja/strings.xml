@@ -13,6 +13,7 @@
     <string name="diagnostics_report_title">診断レポート</string>
     <string name="diagnostics_report_copy">コピー</string>
     <string name="diagnostics_report_copied">レポートをコピーしました</string>
+    <string name="diagnostics_report_copy_failed">レポートをコピーできませんでした</string>
     <string name="diagnostics_report_collecting">収集中…</string>
     <string name="diagnostics_report_close">閉じる</string>
     <string name="status_title">&#x72B6;&#x614B;</string>
