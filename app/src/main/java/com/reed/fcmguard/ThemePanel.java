@@ -47,7 +47,8 @@ final class ThemePanel {
     private final Activity activity;
     private final View anchor;
     private final Listener listener;
-    private final float dp;
+    /** Pixels per dp, for the float sizes; whole-pixel sizes use Dimens.dp. */
+    private final float density;
 
     private FrameLayout layer;
     private MorphCard card;
@@ -63,7 +64,7 @@ final class ThemePanel {
         this.activity = activity;
         this.anchor = anchor;
         this.listener = listener;
-        dp = activity.getResources().getDisplayMetrics().density;
+        density = Dimens.density(activity);
     }
 
     boolean isOpen() {
@@ -152,7 +153,7 @@ final class ThemePanel {
         card.setMorph(p);
         float contentIn = clamp((p - 0.35f) / 0.65f);
         content.setAlpha(contentIn);
-        content.setTranslationY((1f - contentIn) * 10f * dp);
+        content.setTranslationY((1f - contentIn) * 10f * density);
         layer.getBackground().setAlpha(Math.round(255 * SCRIM_ALPHA * clamp(p)));
     }
 
@@ -178,18 +179,18 @@ final class ThemePanel {
         layer.setOnClickListener(v -> dismiss());
         layer.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
 
-        card = new MorphCard(context, 28f * dp);
+        card = new MorphCard(context, 28f * density);
         GradientDrawable surface = new GradientDrawable();
         surface.setColor(AppColors.get(context, R.attr.pal_surface));
-        surface.setCornerRadius(28f * dp);
-        surface.setStroke(Math.max(1, Math.round(dp)), AppColors.get(context, R.attr.pal_floating_border));
+        surface.setCornerRadius(28f * density);
+        surface.setStroke(Math.max(1, Math.round(density)), AppColors.get(context, R.attr.pal_floating_border));
         card.setBackground(surface);
-        card.setElevation(18f * dp);
+        card.setElevation(18f * density);
         card.setClickable(true); // Taps on the panel itself do not dismiss it.
 
         LinearLayout column = new LinearLayout(context);
         column.setOrientation(LinearLayout.VERTICAL);
-        column.setPadding(0, dp(18), 0, dp(16));
+        column.setPadding(0, Dimens.dp(activity, 18), 0, Dimens.dp(activity, 16));
         content = column;
 
         TextView title = new TextView(context);
@@ -197,26 +198,26 @@ final class ThemePanel {
         title.setTextColor(AppColors.get(context, R.attr.pal_text_primary));
         title.setTextSize(22f);
         title.setTypeface(Fonts.title());
-        title.setPadding(dp(22), 0, dp(22), 0);
+        title.setPadding(Dimens.dp(activity, 22), 0, Dimens.dp(activity, 22), 0);
         column.addView(title);
 
         TextView hint = new TextView(context);
         hint.setText(R.string.theme_preview_hint);
         hint.setTextColor(AppColors.get(context, R.attr.pal_text_secondary));
         hint.setTextSize(12.5f);
-        hint.setPadding(dp(22), dp(2), dp(22), dp(14));
+        hint.setPadding(Dimens.dp(activity, 22), Dimens.dp(activity, 2), Dimens.dp(activity, 22), Dimens.dp(activity, 14));
         column.addView(hint);
 
         int[] insets = systemBarInsets();
-        int side = dp(12);
-        int cardWidth = Math.min(activity.getResources().getDisplayMetrics().widthPixels - 2 * side, dp(440));
-        int edge = dp(18);
-        int gap = dp(12);
+        int side = Dimens.dp(activity, 12);
+        int cardWidth = Math.min(activity.getResources().getDisplayMetrics().widthPixels - 2 * side, Dimens.dp(activity, 440));
+        int edge = Dimens.dp(activity, 18);
+        int gap = Dimens.dp(activity, 12);
         int cellWidth = Math.round((cardWidth - edge - 2 * gap) / VISIBLE_CARDS);
 
         LinearLayout strip = new LinearLayout(context);
         strip.setOrientation(LinearLayout.HORIZONTAL);
-        strip.setPadding(edge, dp(4), edge, dp(2));
+        strip.setPadding(edge, Dimens.dp(activity, 4), edge, Dimens.dp(activity, 2));
         carousel = new SnapRow(context, cellWidth + gap);
         carousel.setHorizontalScrollBarEnabled(false);
         carousel.setOverScrollMode(View.OVER_SCROLL_NEVER);
@@ -254,8 +255,8 @@ final class ThemePanel {
         FrameLayout.LayoutParams cardParams = new FrameLayout.LayoutParams(
                 cardWidth, ViewGroup.LayoutParams.WRAP_CONTENT,
                 Gravity.TOP | Gravity.CENTER_HORIZONTAL);
-        cardParams.topMargin = insets[0] + dp(6);
-        cardParams.bottomMargin = insets[1] + dp(12);
+        cardParams.topMargin = insets[0] + Dimens.dp(activity, 6);
+        cardParams.bottomMargin = insets[1] + Dimens.dp(activity, 12);
         layer.addView(card, cardParams);
     }
 
@@ -296,7 +297,7 @@ final class ThemePanel {
         name.setGravity(Gravity.CENTER);
         name.setSingleLine(true);
         name.setEllipsize(TextUtils.TruncateAt.END);
-        name.setPadding(0, dp(7), 0, 0);
+        name.setPadding(0, Dimens.dp(activity, 7), 0, 0);
         name.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         cell.addView(name, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -316,7 +317,7 @@ final class ThemePanel {
             return new RectF(left, top, left + anchor.getWidth(), top + anchor.getHeight());
         }
         float w = card.getWidth();
-        return new RectF(w * 0.3f, 0f, w * 0.7f, dp(36));
+        return new RectF(w * 0.3f, 0f, w * 0.7f, Dimens.dp(activity, 36));
     }
 
     private static float visibleAlpha(View view) {
@@ -347,16 +348,12 @@ final class ThemePanel {
         Resources res = activity.getResources();
         @SuppressWarnings("DiscouragedApi")
         int id = res.getIdentifier(name, "dimen", "android");
-        return id != 0 ? res.getDimensionPixelSize(id) : dp(fallbackDp);
+        return id != 0 ? res.getDimensionPixelSize(id) : Dimens.dp(activity, fallbackDp);
     }
 
     private boolean animationsEnabled() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) return ValueAnimator.areAnimatorsEnabled();
         return true;
-    }
-
-    private int dp(int value) {
-        return Dimens.dp(activity, value);
     }
 
     private static float clamp(float value) {
@@ -386,7 +383,7 @@ final class ThemePanel {
         @Override public void fling(int velocityX) {
             flung = true;
             float position = getScrollX() / (float) step;
-            int skip = Math.abs(velocityX) > 6000 * getResources().getDisplayMetrics().density / 2.75f ? 2 : 1;
+            int skip = Math.abs(velocityX) > 6000 * Dimens.density(getContext()) / 2.75f ? 2 : 1;
             int target = velocityX > 0
                     ? (int) Math.floor(position) + skip
                     : (int) Math.ceil(position) - skip;

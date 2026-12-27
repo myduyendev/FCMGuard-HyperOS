@@ -579,8 +579,8 @@ public class MainActivity extends Activity {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(dp(4), dp(8), dp(2), dp(8));
-        row.setMinimumHeight(dp(52));
+        row.setPadding(Dimens.dp(this, 4), Dimens.dp(this, 8), Dimens.dp(this, 2), Dimens.dp(this, 8));
+        row.setMinimumHeight(Dimens.dp(this, 52));
         row.setBackground(selectableItemBackground());
         row.setClickable(true);
         row.setContentDescription(app.label + ", " + getString(StatusTiles.autostartText(autostartStatus)));
@@ -609,7 +609,7 @@ public class MainActivity extends Activity {
         packageName.setTextSize(12f);
         packageName.setMaxLines(1);
         packageName.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
-        packageName.setPadding(0, dp(2), dp(8), 0);
+        packageName.setPadding(0, Dimens.dp(this, 2), Dimens.dp(this, 8), 0);
 
         labels.addView(label);
         labels.addView(packageName);
@@ -622,8 +622,8 @@ public class MainActivity extends Activity {
         badge.setTextSize(11.5f);
         badge.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         badge.setGravity(Gravity.CENTER);
-        badge.setMinWidth(dp(72));
-        badge.setPadding(dp(10), dp(6), dp(10), dp(6));
+        badge.setMinWidth(Dimens.dp(this, 72));
+        badge.setPadding(Dimens.dp(this, 10), Dimens.dp(this, 6), Dimens.dp(this, 10), Dimens.dp(this, 6));
         badge.setBackground(makeStatusBadgeBackground(badgeTone));
         row.addView(badge, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT,
@@ -633,7 +633,7 @@ public class MainActivity extends Activity {
         chevron.setText("›");
         chevron.setTextColor(AppColors.get(this, R.attr.pal_text_secondary));
         chevron.setTextSize(20f);
-        chevron.setPadding(dp(8), 0, dp(4), dp(2));
+        chevron.setPadding(Dimens.dp(this, 8), 0, Dimens.dp(this, 4), Dimens.dp(this, 2));
         chevron.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         row.addView(chevron);
 
@@ -642,7 +642,7 @@ public class MainActivity extends Activity {
         View divider = new View(this);
         divider.setBackgroundColor(AppColors.get(this, R.attr.pal_divider));
         fcmAppsContainer.addView(divider, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(1)));
+                LinearLayout.LayoutParams.MATCH_PARENT, Dimens.dp(this, 1)));
     }
 
     private android.graphics.drawable.Drawable selectableItemBackground() {
@@ -654,7 +654,7 @@ public class MainActivity extends Activity {
     private GradientDrawable makeStatusBadgeBackground(Tone tone) {
         GradientDrawable background = new GradientDrawable();
         background.setColor(AppColors.get(this, tone.backgroundAttr));
-        background.setCornerRadius(dp(12));
+        background.setCornerRadius(Dimens.dp(this, 12));
         return background;
     }
 
@@ -871,7 +871,7 @@ public class MainActivity extends Activity {
 
         GradientDrawable bar = new GradientDrawable();
         bar.setColor(opaqueTint(tintRes));
-        bar.setCornerRadius(dp(10));
+        bar.setCornerRadius(Dimens.dp(this, 10));
         if (action != null) {
             tile.setBackground(new RippleDrawable(
                     ColorStateList.valueOf(
@@ -1005,7 +1005,7 @@ public class MainActivity extends Activity {
         final int baseLeft = content.getPaddingLeft();
         final int baseRight = content.getPaddingRight();
         final int baseBottom = content.getPaddingBottom();
-        final int extraBottom = dp(8);
+        final int extraBottom = Dimens.dp(this, 8);
 
         scroll.setOnApplyWindowInsetsListener((v, insets) -> {
             int bottom = Math.max(
@@ -1026,10 +1026,6 @@ public class MainActivity extends Activity {
             return insets;
         });
         root.requestApplyInsets();
-    }
-
-    private int dp(int value) {
-        return Dimens.dp(this, value);
     }
 
     private void toast(String text) {
