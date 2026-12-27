@@ -43,8 +43,6 @@ import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
 
-import java.util.Arrays;
-import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -82,10 +80,8 @@ public class MainActivity extends Activity {
     private int shownNightMode;
     private boolean notificationAccessPending = false;
     private boolean fcmListExpanded = false;
-    private boolean fcmScanInFlight = false;
-    private int fcmScanGeneration = 0;
-    private List<FcmAppScanner.AppEntry> scannedFcmApps;
-    private AutostartStatusReader.Status[] scannedFcmStatuses;
+    /** Created in onCreate(): the device adapter needs the application context. */
+    private FcmAppScan fcmScan;
 
     /**
      * Package-manager and AppOps queries for other apps are binder calls (and label
@@ -152,6 +148,7 @@ public class MainActivity extends Activity {
         setupAppearance();
         setupGlassMaterial();
         setupSwitches();
+        fcmScan = new FcmAppScan(FcmAppScan.deviceOf(this), backgroundExecutor, this::runOnUiThread);
         bindActions();
         if (savedInstanceState != null && savedInstanceState.getBoolean(STATE_THEME_PANEL)) {
             // Recreated for a theme switch: keep the picker open, scrolled where it was.
@@ -199,7 +196,7 @@ public class MainActivity extends Activity {
     }
 
     @Override protected void onDestroy() {
-        fcmScanGeneration++;
+        fcmScan.cancel();
         backgroundExecutor.shutdownNow();
         uiHandler.removeCallbacksAndMessages(null);
         super.onDestroy();
@@ -482,9 +479,9 @@ public class MainActivity extends Activity {
     }
 
     private void toggleFcmAppsList() {
-        if (fcmScanInFlight) return;
+        if (fcmScan.isScanning()) return;
         if (fcmListExpanded) {
-            fcmScanGeneration++; // Drop any in-flight background re-check.
+            fcmScan.cancel(); // Drop any in-flight background re-check.
             fcmListExpanded = false;
             fcmAppsContainer.setVisibility(View.GONE);
             fcmAppsStatusText.setVisibility(View.GONE);
@@ -494,139 +491,72 @@ public class MainActivity extends Activity {
         scanFcmApps();
     }
 
+    /** Receives scan results on the UI thread; ignored once the page is going away. */
+    private final FcmAppScan.Listener fcmScanListener = new FcmAppScan.Listener() {
+        @Override public void onScanFinished(FcmAppScan.Result result) {
+            if (isFinishing() || isDestroyed()) return;
+            onFcmScanFinished(result);
+        }
+
+        @Override public void onStatusesChanged(FcmAppScan.Result result) {
+            if (isFinishing() || isDestroyed()) return;
+            renderFcmAppStatuses(result);
+        }
+    };
+
     private void scanFcmApps() {
-        final int generation = ++fcmScanGeneration;
-        final Context appContext = getApplicationContext();
-        fcmScanInFlight = true;
         scanFcmAppsBtn.setEnabled(false);
         scanFcmAppsBtn.setText(R.string.scanning_fcm_apps);
         fcmAppsStatusText.setVisibility(View.VISIBLE);
         fcmAppsStatusText.setText(R.string.scanning_fcm_apps);
 
-        boolean queued = runInBackground(() -> {
-            List<FcmAppScanner.AppEntry> apps = FcmAppScanner.scan(appContext);
-            AutostartStatusReader.Status[] statuses = readAutostartStatuses(appContext, apps);
-            runOnUiThread(() -> onFcmScanFinished(generation, apps, statuses));
-        });
-        if (!queued) {
-            fcmScanInFlight = false;
+        if (!fcmScan.start(fcmScanListener)) {
             scanFcmAppsBtn.setEnabled(true);
             updateScanButton(false);
             fcmAppsStatusText.setVisibility(View.GONE);
         }
     }
 
-    private void onFcmScanFinished(
-            int generation,
-            List<FcmAppScanner.AppEntry> apps,
-            AutostartStatusReader.Status[] statuses) {
-        if (isFinishing() || isDestroyed() || generation != fcmScanGeneration) return;
-
-        fcmScanInFlight = false;
+    private void onFcmScanFinished(FcmAppScan.Result result) {
         scanFcmAppsBtn.setEnabled(true);
-        scannedFcmApps = apps;
-        scannedFcmStatuses = statuses;
         fcmListExpanded = true;
         fcmAppsStatusText.setVisibility(View.VISIBLE);
         updateScanButton(true);
 
-        if (apps.isEmpty()) {
+        if (result.rows.isEmpty()) {
             fcmAppsContainer.removeAllViews();
             fcmAppsContainer.setVisibility(View.GONE);
             fcmAppsStatusText.setText(R.string.no_fcm_apps);
             return;
         }
 
-        renderFcmAppStatuses();
+        renderFcmAppStatuses(result);
     }
 
     /**
      * Autostart can be changed in HyperOS while FCM Guard is in the background. Re-read
-     * the states off the UI thread and rebuild the rows only when something changed.
+     * the states off the UI thread; the rows are rebuilt only when something changed.
      */
     private void recheckFcmAutostartStatuses() {
-        if (!fcmListExpanded || fcmScanInFlight ||
-                scannedFcmApps == null || scannedFcmApps.isEmpty()) {
-            return;
-        }
-        final int generation = ++fcmScanGeneration;
-        final List<FcmAppScanner.AppEntry> apps = scannedFcmApps;
-        final Context appContext = getApplicationContext();
-        runInBackground(() -> {
-            AutostartStatusReader.Status[] statuses = readAutostartStatuses(appContext, apps);
-            runOnUiThread(() -> {
-                if (isFinishing() || isDestroyed() || generation != fcmScanGeneration ||
-                        apps != scannedFcmApps) {
-                    return;
-                }
-                if (Arrays.equals(statuses, scannedFcmStatuses)) return;
-                scannedFcmStatuses = statuses;
-                renderFcmAppStatuses();
-            });
-        });
+        if (fcmListExpanded) fcmScan.recheck(fcmScanListener);
     }
 
-    private static AutostartStatusReader.Status[] readAutostartStatuses(
-            Context context, List<FcmAppScanner.AppEntry> apps) {
-        AutostartStatusReader.Status[] statuses = new AutostartStatusReader.Status[apps.size()];
-        for (int i = 0; i < apps.size(); i++) {
-            FcmAppScanner.AppEntry app = apps.get(i);
-            statuses[i] = AutostartStatusReader.check(context, app.packageName, app.uid);
-        }
-        return statuses;
-    }
-
-    private boolean runInBackground(Runnable task) {
-        try {
-            backgroundExecutor.execute(task);
-            return true;
-        } catch (java.util.concurrent.RejectedExecutionException ignored) {
-            return false;
-        }
-    }
-
-    private void renderFcmAppStatuses() {
-        if (scannedFcmApps == null || scannedFcmApps.isEmpty()) return;
-        AutostartStatusReader.Status[] statuses = scannedFcmStatuses;
-        if (statuses == null || statuses.length != scannedFcmApps.size()) return;
-
+    private void renderFcmAppStatuses(FcmAppScan.Result result) {
         fcmAppsContainer.removeAllViews();
-        int enabledCount = 0;
-        int attentionCount = 0;
-        int unknownCount = 0;
-
-        for (int i = 0; i < scannedFcmApps.size(); i++) {
-            AutostartStatusReader.Status status = statuses[i];
-            if (status == AutostartStatusReader.Status.ENABLED) {
-                enabledCount++;
-            } else if (status == AutostartStatusReader.Status.PARTIAL ||
-                    status == AutostartStatusReader.Status.DISABLED) {
-                attentionCount++;
-            } else {
-                unknownCount++;
-            }
-        }
-
-        if (unknownCount == scannedFcmApps.size()) {
+        int total = result.rows.size();
+        if (result.unknownCount == total) {
             fcmAppsContainer.setVisibility(View.GONE);
             fcmAppsStatusText.setText(getString(
-                    R.string.fcm_autostart_status_unavailable, scannedFcmApps.size()));
+                    R.string.fcm_autostart_status_unavailable, total));
             return;
         }
 
         fcmAppsContainer.setVisibility(View.VISIBLE);
         fcmAppsStatusText.setText(getString(
                 R.string.fcm_apps_status_summary,
-                scannedFcmApps.size(), enabledCount, attentionCount, unknownCount));
-
-        // Attention first (Disabled, Partial), then Unknown, then Enabled; the scan
-        // order (alphabetical) is kept inside each group.
-        Integer[] order = new Integer[scannedFcmApps.size()];
-        for (int i = 0; i < order.length; i++) order[i] = i;
-        Arrays.sort(order, (a, b) -> Tone.MOST_SEVERE_FIRST.compare(
-                Tone.ofAutostart(statuses[a]), Tone.ofAutostart(statuses[b])));
-        for (int index : order) {
-            addFcmAppRow(scannedFcmApps.get(index), statuses[index]);
+                total, result.enabledCount, result.attentionCount, result.unknownCount));
+        for (FcmAppScan.Row row : result.rows) {
+            addFcmAppRow(row.app, row.status);
         }
     }
 
