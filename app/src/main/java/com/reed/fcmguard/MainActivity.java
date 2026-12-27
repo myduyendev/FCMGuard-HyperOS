@@ -195,9 +195,8 @@ public class MainActivity extends Activity {
         EventLogs.recordIfChanged(this, "write_settings",
                 "state", Settings.System.canWrite(this) ? "granted" : "missing");
         configureFullEdgeToEdge();
-        if (SettingsGuard.isProtectionEnabled(this) &&
-                SettingsGuard.usePersistentNotification(this) &&
-                GuardService.canShowPersistentNotification(this)) {
+        if (ServiceStart.onPageResume(SettingsGuard.isProtectionEnabled(this),
+                SettingsGuard.usePersistentNotification(this)) != ServiceStart.Mode.NONE) {
             startProtectionService();
         }
         refreshStatus(null);
@@ -699,6 +698,8 @@ public class MainActivity extends Activity {
                 startService(service);
             }
         } catch (Throwable t) {
+            EventLogs.record(this, "service_start_failed", "from", "page",
+                    "error", t.getClass().getSimpleName());
             toast(t.getClass().getSimpleName());
         }
     }
