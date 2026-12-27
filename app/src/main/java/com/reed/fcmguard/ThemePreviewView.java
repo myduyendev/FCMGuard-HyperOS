@@ -32,7 +32,11 @@ final class ThemePreviewView extends View {
 
     private int bg, surface, tonal, border, text, text2, pill, accent, fill, tonalButton, tonalButtonText;
     private int heroStart, heroCenter, heroEnd;
-    private int tileGood, tileWarn, tileBad, tileNeutral, good, warn, bad, neutral;
+    /** The status card's four tiles, in reading order (left to right, then down). */
+    private static final Tone[] TILE_TONES = {Tone.BAD, Tone.NEUTRAL, Tone.WARN, Tone.GOOD};
+    private final int[] tiles = new int[TILE_TONES.length];
+    private final int[] values = new int[TILE_TONES.length];
+    private int good;
     private LinearGradient heroShader;
     private float heroShaderLeft = Float.NaN;
     private boolean checked;
@@ -60,14 +64,11 @@ final class ThemePreviewView extends View {
         heroStart = AppColors.get(theme, R.attr.pal_hero_start);
         heroCenter = AppColors.get(theme, R.attr.pal_hero_center);
         heroEnd = AppColors.get(theme, R.attr.pal_hero_end);
-        tileGood = AppColors.over(AppColors.get(theme, R.attr.pal_status_value_green_bg), surface);
-        tileWarn = AppColors.over(AppColors.get(theme, R.attr.pal_status_value_yellow_bg), surface);
-        tileBad = AppColors.over(AppColors.get(theme, R.attr.pal_status_value_red_bg), surface);
-        tileNeutral = AppColors.over(AppColors.get(theme, R.attr.pal_status_value_neutral_bg), surface);
-        good = AppColors.get(theme, R.attr.pal_badge_text_green);
-        warn = AppColors.get(theme, R.attr.pal_badge_text_yellow);
-        bad = AppColors.get(theme, R.attr.pal_badge_text_red);
-        neutral = AppColors.get(theme, R.attr.pal_badge_text_neutral);
+        for (int i = 0; i < TILE_TONES.length; i++) {
+            tiles[i] = AppColors.over(AppColors.get(theme, TILE_TONES[i].backgroundAttr), surface);
+            values[i] = AppColors.get(theme, TILE_TONES[i].textAttr);
+        }
+        good = AppColors.get(theme, Tone.GOOD.textAttr);
         heroShader = null;
         invalidate();
     }
@@ -164,9 +165,7 @@ final class ThemePreviewView extends View {
         canvas.drawCircle(pillLeft + pillH * 0.62f, pillTop + pillH / 2f, pillH * 0.2f, paint);
         bar(canvas, pillLeft + pillH * 1.05f, pillTop + pillH * 0.38f, pillW * 0.5f, pillH * 0.24f, tonalButtonText);
         float tileW = (cardRight - cardLeft - gap) / 2f;
-        int[] tiles = {tileBad, tileNeutral, tileWarn, tileGood};
-        int[] values = {bad, neutral, warn, good};
-        for (int i = 0; i < 4; i++) {
+        for (int i = 0; i < TILE_TONES.length; i++) {
             float left = cardLeft + (i % 2) * (tileW + gap);
             float top = tilesTop + (i / 2) * (tileH + gap);
             rect.set(left, top, left + tileW, top + tileH);
