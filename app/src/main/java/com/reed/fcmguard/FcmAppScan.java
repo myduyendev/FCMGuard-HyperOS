@@ -164,6 +164,7 @@ final class FcmAppScan {
     /** Drops whatever scan or re-check is in flight; its result will never be reported. */
     void cancel() {
         generation++;
+        scanInFlight = false;
     }
 
     private AutostartStatusReader.Status[] readStatuses(List<FcmAppScanner.AppEntry> list) {

@@ -1,6 +1,7 @@
 package com.reed.fcmguard;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -117,6 +118,20 @@ public class FcmAppScanTest {
         background.runAll();
 
         assertNull(listener.finished);
+    }
+
+    @Test public void cancellingAScanMidFlightStopsItCountingAsScanning() {
+        FakeDevice device = new FakeDevice().app("Alpha", Status.ENABLED);
+        QueuedExecutor background = new QueuedExecutor();
+        FcmAppScan scan = new FcmAppScan(device, background, DIRECT);
+
+        scan.start(new RecordingListener());
+        assertTrue(scan.isScanning());
+        scan.cancel();
+        assertFalse(scan.isScanning());
+
+        background.runAll(); // The dropped scan finishing must not revive it.
+        assertFalse(scan.isScanning());
     }
 
     @Test public void aRecheckSupersededByANewerRecheckIsDropped() {
