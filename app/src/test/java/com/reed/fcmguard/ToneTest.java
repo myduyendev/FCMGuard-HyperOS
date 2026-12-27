@@ -14,10 +14,10 @@ import java.util.List;
 public class ToneTest {
     /** FCM app list badge: an unreadable state is neutral grey. */
     @Test public void autostartStatusMapsToTone() {
-        assertEquals(Tone.GOOD, Tone.ofAutostart(Status.ENABLED));
-        assertEquals(Tone.WARN, Tone.ofAutostart(Status.PARTIAL));
-        assertEquals(Tone.BAD, Tone.ofAutostart(Status.DISABLED));
-        assertEquals(Tone.NEUTRAL, Tone.ofAutostart(Status.UNKNOWN));
+        assertEquals(Tone.GOOD, Tone.ofListedAppAutostart(Status.ENABLED));
+        assertEquals(Tone.WARN, Tone.ofListedAppAutostart(Status.PARTIAL));
+        assertEquals(Tone.BAD, Tone.ofListedAppAutostart(Status.DISABLED));
+        assertEquals(Tone.NEUTRAL, Tone.ofListedAppAutostart(Status.UNKNOWN));
     }
 
     /**

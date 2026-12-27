@@ -616,7 +616,7 @@ public class MainActivity extends Activity {
 
         TextView badge = new TextView(this);
         badge.setText(StatusTiles.autostartText(autostartStatus));
-        Tone badgeTone = Tone.ofAutostart(autostartStatus);
+        Tone badgeTone = Tone.ofListedAppAutostart(autostartStatus);
         badge.setTextColor(AppColors.get(this, badgeTone.textAttr));
         badge.setTextSize(11.5f);
         badge.setTypeface(Typeface.DEFAULT, Typeface.BOLD);

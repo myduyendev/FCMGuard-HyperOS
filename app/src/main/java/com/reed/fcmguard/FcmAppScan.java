@@ -72,7 +72,7 @@ final class FcmAppScan {
             // Collections.sort is stable, so the scan order (alphabetical) holds inside each
             // tone. (List.sort needs API 24.)
             Collections.sort(rows, (a, b) -> Tone.MOST_SEVERE_FIRST.compare(
-                    Tone.ofAutostart(a.status), Tone.ofAutostart(b.status)));
+                    Tone.ofListedAppAutostart(a.status), Tone.ofListedAppAutostart(b.status)));
             this.rows = Collections.unmodifiableList(rows);
             this.enabledCount = enabled;
             this.attentionCount = attention;

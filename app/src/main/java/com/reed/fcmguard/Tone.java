@@ -26,7 +26,7 @@ enum Tone {
     }
 
     /** An Autostart state as the FCM app list shows it: unreadable is neutral. */
-    static Tone ofAutostart(AutostartStatusReader.Status status) {
+    static Tone ofListedAppAutostart(AutostartStatusReader.Status status) {
         if (status == AutostartStatusReader.Status.ENABLED) return GOOD;
         if (status == AutostartStatusReader.Status.PARTIAL) return WARN;
         if (status == AutostartStatusReader.Status.DISABLED) return BAD;
@@ -40,6 +40,6 @@ enum Tone {
     static Tone ofOwnAutostart(AutostartStatusReader.Status status) {
         if (status == AutostartStatusReader.Status.UNKNOWN) return WARN;
         if (status == AutostartStatusReader.Status.PARTIAL) return BAD;
-        return ofAutostart(status);
+        return ofListedAppAutostart(status);
     }
 }
