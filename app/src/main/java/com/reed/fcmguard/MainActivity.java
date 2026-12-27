@@ -855,16 +855,10 @@ public class MainActivity extends Activity {
         notificationSwitch.setChecked(notification);
         suppressSwitchCallbacks = false;
 
-        // FCM Guard itself must not be frozen by HyperOS, or nothing repairs the whitelist
-        // when GMS is removed: it should be on the no-restrict list (HyperOS keeps apps set
-        // to battery "No restrictions" there) and its Autostart must not be off. An
-        // unreadable Autostart state is not treated as off.
         String self = getPackageName();
         boolean selfWhitelisted = SettingsGuard.containsPackage(current, self);
         AutostartStatusReader.Status selfAutostart = AutostartStatusReader.check(this, self);
-        boolean selfAutostartOff = selfAutostart == AutostartStatusReader.Status.DISABLED ||
-                selfAutostart == AutostartStatusReader.Status.PARTIAL;
-        boolean selfOk = selfWhitelisted && !selfAutostartOff;
+        boolean selfOk = SelfCheck.isOk(selfWhitelisted, selfAutostart);
 
         if (enabled && canWrite && present && selfOk) {
             setHeadline(R.string.status_protected, R.attr.pal_green, R.drawable.ic_status_protected);
