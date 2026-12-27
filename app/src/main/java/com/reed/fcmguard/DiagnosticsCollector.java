@@ -75,13 +75,9 @@ final class DiagnosticsCollector {
         s.canWriteSettings = read(() -> Settings.System.canWrite(app));
         s.protectionEnabled = read(() -> SettingsGuard.isProtectionEnabled(app));
         s.persistentNotificationPref = read(() -> SettingsGuard.usePersistentNotification(app));
-        Boolean[] whitelistRead = {false};
-        String current = read(() -> {
-            String value = SettingsGuard.read(app);
-            whitelistRead[0] = true;
-            return value;
-        });
-        if (whitelistRead[0]) {
+        Reading<String> whitelist = attempt(() -> SettingsGuard.read(app));
+        if (whitelist != null) {
+            String current = whitelist.value; // null when the setting has never been written
             s.whitelist = entries(current);
             s.requiredItemPresent = read(() -> SettingsGuard.hasRequiredItem(app, current));
             s.selfWhitelisted = SettingsGuard.containsPackage(current, self);
@@ -99,14 +95,16 @@ final class DiagnosticsCollector {
         s.selfAutostartCard = cardAutostart;
         s.vendorAutostartQueryAvailable = AutostartStatusReader.isVendorQueryAvailable(app, self);
 
-        PackageInfo gms = read(() -> pm.getPackageInfo(GMS, 0));
-        if (gms != null) {
+        try {
+            PackageInfo gms = pm.getPackageInfo(GMS, 0);
             s.gmsInstalled = true;
             s.gmsEnabled = read(() -> gms.applicationInfo.enabled);
             s.gmsVersionName = gms.versionName;
             s.gmsVersionCode = versionCode(gms);
-        } else if (read(() -> isMissing(pm, GMS)) == Boolean.TRUE) {
+        } catch (PackageManager.NameNotFoundException e) {
             s.gmsInstalled = false;
+        } catch (Throwable ignored) {
+            // Package manager unreachable: leave the GMS fields unknown.
         }
 
         PowerManager power = read(() -> (PowerManager) app.getSystemService(Context.POWER_SERVICE));
@@ -130,9 +128,24 @@ final class DiagnosticsCollector {
         return s;
     }
 
+    /** A read that succeeded; its value may still be null. */
+    private static final class Reading<T> {
+        final T value;
+
+        Reading(T value) {
+            this.value = value;
+        }
+    }
+
     private static <T> T read(Read<T> read) {
+        Reading<T> reading = attempt(read);
+        return reading == null ? null : reading.value;
+    }
+
+    /** Null when the read failed, so a failed read is told apart from a null value. */
+    private static <T> Reading<T> attempt(Read<T> read) {
         try {
-            return read.get();
+            return new Reading<>(read.get());
         } catch (Throwable ignored) {
             return null;
         }
@@ -142,15 +155,6 @@ final class DiagnosticsCollector {
     private static Long versionCode(PackageInfo info) {
         return Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
                 ? info.getLongVersionCode() : (long) info.versionCode;
-    }
-
-    private static boolean isMissing(PackageManager pm, String packageName) {
-        try {
-            pm.getPackageInfo(packageName, 0);
-            return false;
-        } catch (PackageManager.NameNotFoundException e) {
-            return true;
-        }
     }
 
     /** The whitelist as stored: comma-separated, blanks dropped, order and duplicates kept. */
