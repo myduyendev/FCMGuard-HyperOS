@@ -21,7 +21,7 @@ import android.provider.Settings;
 public class GuardService extends Service {
     // v2 intentionally uses a new channel id. Android does not allow an app to raise
     // an existing channel from IMPORTANCE_MIN to IMPORTANCE_LOW after creation.
-    private static final String CHANNEL_ID = "fcm_guard_persistent_v2";
+    static final String CHANNEL_ID = "fcm_guard_persistent_v2";
     private static final int NOTIFICATION_ID = 426;
     private static final long FALLBACK_INTERVAL_MS = 30L * 60L * 1000L;
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -59,6 +59,7 @@ public class GuardService extends Service {
      * running a full repair each time.
      */
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
+        GuardRunState.SERVICE.started(System.currentTimeMillis());
         SettingsGuard.setProtectionEnabled(this, true);
         applyExecutionMode();
         boolean configChanged = registerObserverIfNeeded();
@@ -174,6 +175,7 @@ public class GuardService extends Service {
     }
 
     @Override public void onDestroy() {
+        GuardRunState.SERVICE.stopped();
         handler.removeCallbacksAndMessages(null);
         fallbackScheduled = false;
         try {
