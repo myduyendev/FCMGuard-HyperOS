@@ -798,14 +798,16 @@ public class MainActivity extends Activity {
         boolean selfWhitelisted = SettingsGuard.containsPackage(current, getPackageName());
         AutostartStatusReader.Status selfAutostart = this.selfAutostart != null
                 ? this.selfAutostart : AutostartStatusReader.Status.UNKNOWN;
-        boolean selfOk = SelfCheck.isOk(selfWhitelisted, selfAutostart);
-
-        if (enabled && canWrite && present && selfOk) {
-            setHeadline(R.string.status_protected, R.attr.pal_green, R.drawable.ic_status_protected);
-        } else if (canWrite && present && selfOk) {
-            setHeadline(R.string.status_ready, R.attr.pal_blue, R.drawable.ic_status_ready);
-        } else {
-            setHeadline(R.string.status_attention, R.attr.pal_red, R.drawable.ic_status_attention);
+        switch (Headline.of(enabled, canWrite, present, selfWhitelisted, selfAutostart)) {
+            case PROTECTED:
+                setHeadline(R.string.status_protected, R.attr.pal_green, R.drawable.ic_status_protected);
+                break;
+            case READY:
+                setHeadline(R.string.status_ready, R.attr.pal_blue, R.drawable.ic_status_ready);
+                break;
+            default:
+                setHeadline(R.string.status_attention, R.attr.pal_red, R.drawable.ic_status_attention);
+                break;
         }
 
         boolean hasMessage = firstLine != null && !firstLine.trim().isEmpty();
