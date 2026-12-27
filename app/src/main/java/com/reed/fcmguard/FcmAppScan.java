@@ -60,13 +60,10 @@ final class FcmAppScan {
             for (int i = 0; i < apps.size(); i++) {
                 AutostartStatusReader.Status status = statuses[i];
                 rows.add(new Row(apps.get(i), status));
-                if (status == AutostartStatusReader.Status.ENABLED) {
-                    enabled++;
-                } else if (status == AutostartStatusReader.Status.PARTIAL ||
-                        status == AutostartStatusReader.Status.DISABLED) {
-                    attention++;
-                } else {
-                    unknown++;
+                switch (Tone.ofListedAppAutostart(status)) {
+                    case GOOD: enabled++; break;
+                    case WARN: case BAD: attention++; break;
+                    default: unknown++; break;
                 }
             }
             // Collections.sort is stable, so the scan order (alphabetical) holds inside each

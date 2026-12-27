@@ -90,6 +90,9 @@ public class FcmAppScanTest {
         assertEquals(Arrays.asList("Delta", "Foxtrot", "Charlie", "Bravo", "Alpha", "Echo"),
                 labels(listener.finished));
         assertEquals(Status.DISABLED, listener.finished.rows.get(0).status);
+        assertEquals(2, listener.finished.enabledCount);
+        assertEquals(3, listener.finished.attentionCount); // Disabled or Partial.
+        assertEquals(1, listener.finished.unknownCount);
     }
 
     @Test public void aScanSupersededByANewerScanIsDropped() {
