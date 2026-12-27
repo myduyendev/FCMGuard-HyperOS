@@ -941,13 +941,7 @@ public class MainActivity extends Activity {
 
     /** The tint composited over the card surface: opaque, so stacked rows hide each other. */
     private int opaqueTint(int tintRes) {
-        int tint = AppColors.get(this, tintRes);
-        int base = AppColors.get(this, R.attr.pal_surface);
-        float a = Color.alpha(tint) / 255f;
-        return Color.rgb(
-                Math.round(Color.red(tint) * a + Color.red(base) * (1f - a)),
-                Math.round(Color.green(tint) * a + Color.green(base) * (1f - a)),
-                Math.round(Color.blue(tint) * a + Color.blue(base) * (1f - a)));
+        return AppColors.over(AppColors.get(this, tintRes), AppColors.get(this, R.attr.pal_surface));
     }
 
     /**
@@ -1132,7 +1126,7 @@ public class MainActivity extends Activity {
     }
 
     private int dp(int value) {
-        return Math.round(value * getResources().getDisplayMetrics().density);
+        return Dimens.dp(this, value);
     }
 
     private void toast(String text) {

@@ -356,7 +356,7 @@ final class ThemePanel {
     }
 
     private int dp(int value) {
-        return Math.round(value * dp);
+        return Dimens.dp(activity, value);
     }
 
     private static float clamp(float value) {

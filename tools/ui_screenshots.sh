@@ -27,27 +27,57 @@ shot() {
   log "captured $1"
 }
 
+# The CI runner has python3; on Git Bash for Windows python3 may be the Store stub, so fall
+# back to the py launcher.
+if python3 -c '' >/dev/null 2>&1; then PYTHON=(python3); else PYTHON=(py -3); fi
+# Host path of $UI_XML for Windows programs (adb, python): Git Bash's /tmp is not C:/tmp.
+UI_XML_HOST=$(cygpath -m "$UI_XML" 2>/dev/null || echo "$UI_XML")
+
+# Saves the current UI hierarchy to $UI_XML. MSYS_NO_PATHCONV=1 stops Git Bash on Windows
+# from rewriting the device path /sdcard/... into a host path (harmless on Linux).
+dump_ui() {
+  MSYS_NO_PATHCONV=1 adb shell uiautomator dump /sdcard/fcmguard-ui.xml >/dev/null 2>&1 || return 1
+  MSYS_NO_PATHCONV=1 adb pull /sdcard/fcmguard-ui.xml "$UI_XML_HOST" >/dev/null 2>&1
+}
+
+# The one UI lookup used by this script and tools/record_demos.sh. Dumps the UI and prints
+# one "x y" line per query: the centre of the first node that matches it, or "-" if none.
+# A query is "id:<resource id>" or a regex that must fully match a node's text or
+# content-desc (case-insensitive). With --exclude <package> first, nodes belonging to that
+# package are ignored (used to find system dialogs).
+ui_centres() {
+  local exclude=
+  if [ "${1:-}" = --exclude ]; then exclude=$2; shift 2; fi
+  dump_ui || return 1
+  "${PYTHON[@]}" - "$UI_XML_HOST" "$exclude" "$@" <<'PY'
+import re, sys, xml.etree.ElementTree as ET
+exclude = sys.argv[2]
+nodes = [n for n in ET.parse(sys.argv[1]).iter("node")
+         if not (exclude and n.get("package") == exclude)]
+for query in sys.argv[3:]:
+    found = "-"
+    for node in nodes:
+        if query.startswith("id:"):
+            hit = (node.get("resource-id") or "").endswith(":id/" + query[3:])
+        else:
+            hit = any(t and re.fullmatch(query, t.strip(), re.I)
+                      for t in (node.get("text") or "", node.get("content-desc") or ""))
+        m = re.match(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", node.get("bounds", ""))
+        if hit and m:
+            x1, y1, x2, y2 = map(int, m.groups())
+            found = f"{(x1 + x2) // 2} {(y1 + y2) // 2}"
+            break
+    print(found)
+PY
+}
+
 # Prints "x y" for the centre of the first node whose text or content-desc fully
 # matches the regex (case-insensitive); prints nothing if absent. With a second
-# argument, nodes belonging to that package are ignored (used to find system dialogs).
+# argument, nodes belonging to that package are ignored.
 find_node() {
-  adb shell uiautomator dump /sdcard/fcmguard-ui.xml >/dev/null 2>&1 || return 0
-  adb pull /sdcard/fcmguard-ui.xml "$UI_XML" >/dev/null 2>&1 || return 0
-  python3 - "$1" "$UI_XML" "${2:-}" <<'PY'
-import re, sys, xml.etree.ElementTree as ET
-pattern = re.compile(sys.argv[1], re.I)
-exclude = sys.argv[3]
-for node in ET.parse(sys.argv[2]).iter('node'):
-    if exclude and node.get('package') == exclude:
-        continue
-    for text in (node.get('text') or '', node.get('content-desc') or ''):
-        if text and pattern.fullmatch(text.strip()):
-            m = re.match(r'\[(\d+),(\d+)\]\[(\d+),(\d+)\]', node.get('bounds', ''))
-            if m:
-                x1, y1, x2, y2 = map(int, m.groups())
-                print((x1 + x2) // 2, (y1 + y2) // 2)
-                sys.exit(0)
-PY
+  local pos
+  pos=$(ui_centres ${2:+--exclude "$2"} "$1") || return 0
+  [ "$pos" = - ] || echo "$pos"
 }
 
 tap_text() {
@@ -205,9 +235,8 @@ THEMES="classic|hyperos blue|guardian teal|indigo dusk|google classic|sakura|sun
 tap_theme() {
   local step plan
   for step in 1 2 3 4 5 6 7 8; do
-    adb shell uiautomator dump /sdcard/fcmguard-ui.xml >/dev/null 2>&1
-    adb pull /sdcard/fcmguard-ui.xml "$UI_XML" >/dev/null 2>&1 || return 1
-    plan=$(python3 - "$1" "$UI_XML" "$THEMES" <<'PY'
+    dump_ui || return 1
+    plan=$("${PYTHON[@]}" - "$1" "$UI_XML_HOST" "$THEMES" <<'PY'
 import re, sys, xml.etree.ElementTree as ET
 target, order = sys.argv[1].lower(), sys.argv[3].split("|")
 seen = {}
