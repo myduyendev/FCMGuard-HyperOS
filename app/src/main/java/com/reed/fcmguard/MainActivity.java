@@ -556,7 +556,7 @@ public class MainActivity extends Activity {
                 R.string.fcm_apps_status_summary,
                 total, result.enabledCount, result.attentionCount, result.unknownCount));
         for (FcmAppScan.Row row : result.rows) {
-            addFcmAppRow(row.app, row.status);
+            addFcmAppRow(row);
         }
     }
 
@@ -573,8 +573,9 @@ public class MainActivity extends Activity {
         }
     }
 
-    private void addFcmAppRow(
-            FcmAppScanner.AppEntry app, AutostartStatusReader.Status autostartStatus) {
+    private void addFcmAppRow(FcmAppScan.Row scanned) {
+        FcmAppScanner.AppEntry app = scanned.app;
+        AutostartStatusReader.Status autostartStatus = scanned.status;
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
