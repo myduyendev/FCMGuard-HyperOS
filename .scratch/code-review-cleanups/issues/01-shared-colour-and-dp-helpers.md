@@ -4,10 +4,10 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Exactly one implementation of alpha-over-base colour compositing remains; the status tiles and the theme previews both call it
-- [ ] Exactly one dp-to-pixel helper remains; the main page and the theme panel both call it
-- [ ] Unit test for the compositing helper using known-good literal colours (e.g. fully opaque tint returns the tint, fully transparent tint returns the base, a 50% case worked out by hand) — not recomputed the way the code does
-- [ ] Existing unit tests pass
-- [ ] Emulator screenshots of the main page and the theme panel in all 9 themes, light and dark, are pixel-identical to a baseline captured before the change
+- [x] Exactly one implementation of alpha-over-base colour compositing remains; the status tiles and the theme previews both call it
+- [x] Exactly one dp-to-pixel helper remains; the main page and the theme panel both call it
+- [x] Unit test for the compositing helper using known-good literal colours (e.g. fully opaque tint returns the tint, fully transparent tint returns the base, a 50% case worked out by hand) — not recomputed the way the code does
+- [x] Existing unit tests pass
+- [x] Emulator screenshots of the main page and the theme panel in all 9 themes, light and dark, are pixel-identical to a baseline captured before the change

@@ -4,12 +4,12 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] No int tone constants remain; status tiles carry a Tone
-- [ ] The state→colour mapping (background attr, text attr) is defined once, on Tone, and the status tiles and the Autostart badge both use it
-- [ ] Severity ordering is defined once, on Tone; the status-tile sort and the FCM app list attention ranking both use it
-- [ ] An Autostart status maps to a Tone in one place (enabled → good, partial → warning, disabled → bad, unknown → warning for FCM Guard's own tile, as decided on 2026-12-27)
-- [ ] The tile-binding function is renamed to reflect that it binds a tile
-- [ ] Status-tile unit tests are expressed in Tone and still pass (every bad tile has an action; missing required item offers Protect now; unreadable Autostart is a warning that opens Autostart settings; most severe first)
-- [ ] Emulator screenshots of the status card (healthy, needs-attention, unknown-Autostart states) and the scanned FCM app list are pixel-identical to a baseline captured before the change
+- [x] No int tone constants remain; status tiles carry a Tone
+- [x] The state→colour mapping (background attr, text attr) is defined once, on Tone, and the status tiles and the Autostart badge both use it
+- [x] Severity ordering is defined once, on Tone; the status-tile sort and the FCM app list attention ranking both use it
+- [x] Autostart status → Tone is defined on Tone only: listed apps (enabled good, partial warning, disabled bad, unknown neutral) and FCM Guard's own tile (unknown warning per 2026-12-27; partial kept red as shipped, to keep the screen unchanged)
+- [x] The tile-binding function is renamed to reflect that it binds a tile
+- [x] Status-tile unit tests are expressed in Tone and still pass (every bad tile has an action; missing required item offers Protect now; unreadable Autostart is a warning that opens Autostart settings; most severe first)
+- [x] Emulator screenshots of the status card (healthy, needs-attention, unknown-Autostart states) and the scanned FCM app list are pixel-identical to a baseline captured before the change

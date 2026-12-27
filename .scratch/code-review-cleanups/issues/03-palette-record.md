@@ -4,11 +4,11 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] The three parallel theme arrays are replaced by one ordered list of Palette values
-- [ ] The theme panel, the live previews and theme persistence all read from that list
-- [ ] Theme preferences are opened through a single accessor
-- [ ] Unit tests: there are exactly 9 palettes in the documented order (Classic, HyperOS Blue, Guardian Teal, Indigo Dusk, Google Classic, Sakura, Sunset Amber, Graphite, Aurora); ids are unique; looking up an unknown saved id falls back to the default palette
-- [ ] Upgrade check: install the current release, pick a non-default theme, install the new build over it, and the same theme is still selected
-- [ ] Emulator screenshots of the theme panel and the main page in all 9 themes, light and dark, are pixel-identical to a baseline captured before the change
+- [x] The three parallel theme arrays are replaced by one ordered list of Palette values
+- [x] The theme panel, the live previews and theme persistence all read from that list
+- [x] Theme preferences are opened through a single accessor
+- [x] Unit tests: there are exactly 9 palettes in the documented order (Classic, HyperOS Blue, Guardian Teal, Indigo Dusk, Google Classic, Sakura, Sunset Amber, Graphite, Aurora); ids are unique; looking up an unknown saved id falls back to the default palette
+- [x] Upgrade check: install the current release, pick a non-default theme, install the new build over it, and the same theme is still selected
+- [x] Emulator screenshots of the theme panel and the main page in all 9 themes, light and dark, are pixel-identical to a baseline captured before the change

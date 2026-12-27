@@ -4,9 +4,9 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Exactly one implementation of "dump UI, find element, return its centre" remains, used by both scripts
-- [ ] The helper works under Git Bash on Windows as well as on the CI runner (no path mangling of device paths such as /sdcard)
-- [ ] Running the screenshot workflow on the emulator produces the same set of screenshots as before
-- [ ] Running the demo-recording script produces the same clips (same taps land on the same elements)
+- [x] Exactly one implementation of "dump UI, find element, return its centre" remains, used by both scripts
+- [x] The helper works under Git Bash on Windows as well as on the CI runner (no path mangling of device paths such as /sdcard)
+- [x] Running the screenshot workflow on the emulator produces the same set of screenshots as before
+- [x] Running the demo-recording script produces the same clips (same taps land on the same elements)
