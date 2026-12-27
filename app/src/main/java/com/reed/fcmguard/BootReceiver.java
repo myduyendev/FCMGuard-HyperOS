@@ -7,7 +7,13 @@ import android.os.Build;
 
 public class BootReceiver extends BroadcastReceiver {
     @Override public void onReceive(Context context, Intent intent) {
-        if (!SettingsGuard.isProtectionEnabled(context)) return;
+        boolean enabled = SettingsGuard.isProtectionEnabled(context);
+        String action = intent == null ? null : intent.getAction();
+        if (action != null && action.startsWith("android.intent.action.")) {
+            action = action.substring("android.intent.action.".length());
+        }
+        EventLogs.record(context, "boot_receiver", "action", action, "protection", enabled ? "on" : "off");
+        if (!enabled) return;
 
         Intent service = new Intent(context, GuardService.class);
         try {
@@ -17,6 +23,9 @@ public class BootReceiver extends BroadcastReceiver {
             } else {
                 context.startService(service);
             }
-        } catch (Throwable ignored) {}
+        } catch (Throwable t) {
+            EventLogs.record(context, "service_start_failed", "from", "boot_receiver",
+                    "error", t.getClass().getSimpleName());
+        }
     }
 }

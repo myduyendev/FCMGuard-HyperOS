@@ -20,7 +20,8 @@ public final class FcmReconnect {
 
     private FcmReconnect() {}
 
-    public static boolean kick(Context context) {
+    /** Sends the heartbeat kick and logs it; {@code reason} says what asked for it. */
+    public static boolean kick(Context context, String reason) {
         boolean sent = false;
         for (String target : TARGET_PACKAGES) {
             try {
@@ -30,6 +31,7 @@ public final class FcmReconnect {
             } catch (Throwable ignored) {
             }
         }
+        EventLogs.record(context, "fcm_kick", "reason", reason, "sent", String.valueOf(sent));
         return sent;
     }
 }

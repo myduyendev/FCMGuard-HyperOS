@@ -32,22 +32,26 @@ public class GuardService extends Service {
     /** null until the first onStartCommand(); then the notification mode last applied. */
     private Boolean appliedPersistentMode;
     private boolean fallbackScheduled;
+    /** Event-log trigger of the next fallbackCheck run: "start" right after a (re)start. */
+    private String fallbackTrigger = "fallback";
 
     private final Runnable fallbackCheck = new Runnable() {
         @Override public void run() {
-            repair(false);
+            repair(false, fallbackTrigger);
+            fallbackTrigger = "fallback";
             handler.postDelayed(this, FALLBACK_INTERVAL_MS);
         }
     };
 
     private final Runnable repairDebounced = new Runnable() {
         @Override public void run() {
-            repair(true);
+            repair(true, "observer");
         }
     };
 
     @Override public void onCreate() {
         super.onCreate();
+        EventLogs.record(this, "service_created");
         SettingsGuard.rememberIfUseful(this);
         // Observer, foreground state and the first check are set up in onStartCommand(),
         // which always follows onCreate() for this started-only service.
@@ -62,18 +66,25 @@ public class GuardService extends Service {
         SettingsGuard.setProtectionEnabled(this, true);
         applyExecutionMode();
         boolean configChanged = registerObserverIfNeeded();
-        if (configChanged || !fallbackScheduled) {
+        boolean checkNow = configChanged || !fallbackScheduled;
+        EventLogs.record(this, "service_start",
+                "intent", intent == null ? "null_sticky_restart" : "explicit",
+                "observer", configChanged ? "registered" : "kept",
+                "check", checkNow ? "now" : "scheduled");
+        if (checkNow) {
             handler.removeCallbacks(fallbackCheck);
+            fallbackTrigger = "start";
             handler.post(fallbackCheck);
             fallbackScheduled = true;
         }
         return START_STICKY;
     }
 
-    private void repair(boolean notifyFailure) {
+    private void repair(boolean notifyFailure, String trigger) {
         SettingsGuard.Result result = SettingsGuard.repair(this);
+        EventLogs.repair(this, trigger, result);
         if (result.changed) {
-            FcmReconnect.kick(this);
+            FcmReconnect.kick(this, "repair");
             if (foreground) refreshNotification(getString(R.string.notification_repaired));
         } else if (!result.success && notifyFailure && foreground) {
             refreshNotification(result.message);
@@ -100,6 +111,7 @@ public class GuardService extends Service {
 
         observer = new ContentObserver(handler) {
             @Override public void onChange(boolean selfChange, Uri uri) {
+                EventLogs.record(GuardService.this, "observer_fired", "key", observedKey);
                 handler.removeCallbacks(repairDebounced);
                 handler.postDelayed(repairDebounced, 400L);
             }
@@ -120,11 +132,13 @@ public class GuardService extends Service {
             // answered with startForeground(), and it re-posts the notification after the
             // user re-enables notifications in system settings.
             startForeground(NOTIFICATION_ID, buildNotification(getString(R.string.notification_active)));
+            if (!foreground) EventLogs.record(this, "foreground", "state", "on");
             foreground = true;
         } else if (modeChanged) {
             if (foreground) stopForeground(true);
             NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
             if (nm != null) nm.cancel(NOTIFICATION_ID);
+            if (foreground) EventLogs.record(this, "foreground", "state", "off");
             foreground = false;
         }
     }
@@ -173,7 +187,13 @@ public class GuardService extends Service {
         return true;
     }
 
+    @Override public void onTaskRemoved(Intent rootIntent) {
+        EventLogs.record(this, "task_removed");
+        super.onTaskRemoved(rootIntent);
+    }
+
     @Override public void onDestroy() {
+        EventLogs.record(this, "service_destroyed");
         handler.removeCallbacksAndMessages(null);
         fallbackScheduled = false;
         try {

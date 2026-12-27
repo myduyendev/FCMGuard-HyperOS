@@ -85,7 +85,9 @@ public final class SettingsGuard {
      */
     public static synchronized Result repair(Context context) {
         if (!Settings.System.canWrite(context)) {
-            return new Result(false, false, read(context), context.getString(R.string.permission_missing));
+            String value = read(context);
+            return new Result(false, false, value, value, "no_permission",
+                    context.getString(R.string.permission_missing));
         }
 
         String key = getConfiguredKey(context);
@@ -94,7 +96,7 @@ public final class SettingsGuard {
 
         if (hasRequiredItem(context, current)) {
             rememberIfUseful(context, current);
-            return new Result(true, false, current, context.getString(R.string.already_protected));
+            return new Result(true, false, current, current, null, context.getString(R.string.already_protected));
         }
 
         LinkedHashSet<String> packages = parse(current);
@@ -115,11 +117,12 @@ public final class SettingsGuard {
             boolean ok = Settings.System.putString(context.getContentResolver(), key, repaired);
             if (ok) {
                 saveLastGoodIfChanged(prefs, key, repaired);
-                return new Result(true, true, repaired, context.getString(R.string.repaired));
+                return new Result(true, true, current, repaired, null, context.getString(R.string.repaired));
             }
-            return new Result(false, false, current, context.getString(R.string.write_rejected));
+            return new Result(false, false, current, current, "write_rejected",
+                    context.getString(R.string.write_rejected));
         } catch (Throwable t) {
-            return new Result(false, false, current,
+            return new Result(false, false, current, current, "exception:" + t.getClass().getSimpleName(),
                     context.getString(R.string.write_failed, t.getClass().getSimpleName()));
         }
     }
@@ -168,13 +171,20 @@ public final class SettingsGuard {
     public static final class Result {
         public final boolean success;
         public final boolean changed;
+        /** The whitelist before this attempt. */
+        public final String previous;
+        /** The whitelist after this attempt. */
         public final String value;
+        /** Stable English failure code for the event log; null on success. */
+        public final String failure;
         public final String message;
 
-        Result(boolean success, boolean changed, String value, String message) {
+        Result(boolean success, boolean changed, String previous, String value, String failure, String message) {
             this.success = success;
             this.changed = changed;
+            this.previous = previous;
             this.value = value;
+            this.failure = failure;
             this.message = message;
         }
     }
