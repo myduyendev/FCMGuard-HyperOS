@@ -448,12 +448,7 @@ public class MainActivity extends Activity {
 
         permissionBtn.setOnClickListener(v -> openWriteSettings());
 
-        findViewById(R.id.protectNowBtn).setOnClickListener(v -> {
-            SettingsGuard.saveConfig(this, keyEdit.getText().toString(), itemEdit.getText().toString());
-            SettingsGuard.Result result = SettingsGuard.repair(this);
-            if (result.changed) FcmReconnect.kick(this);
-            refreshStatus(result.message);
-        });
+        findViewById(R.id.protectNowBtn).setOnClickListener(v -> protectNow());
 
         findViewById(R.id.wakeBtn).setOnClickListener(v -> {
             FcmReconnect.kick(this);
@@ -648,7 +643,7 @@ public class MainActivity extends Activity {
         row.setMinimumHeight(dp(52));
         row.setBackground(selectableItemBackground());
         row.setClickable(true);
-        row.setContentDescription(app.label + ", " + getString(autostartStatusText(autostartStatus)));
+        row.setContentDescription(app.label + ", " + getString(StatusTiles.autostartText(autostartStatus)));
         row.setOnClickListener(v -> {
             if (!HyperOsSettings.openAppPermissionEditor(this, app.packageName)) {
                 toast(getString(R.string.app_settings_unavailable));
@@ -681,7 +676,7 @@ public class MainActivity extends Activity {
         row.addView(labels, labelsParams);
 
         TextView badge = new TextView(this);
-        badge.setText(autostartStatusText(autostartStatus));
+        badge.setText(StatusTiles.autostartText(autostartStatus));
         badge.setTextColor(AppColors.get(this, autostartStatusTextColor(autostartStatus)));
         badge.setTextSize(11.5f);
         badge.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
@@ -713,13 +708,6 @@ public class MainActivity extends Activity {
         android.util.TypedValue value = new android.util.TypedValue();
         getTheme().resolveAttribute(android.R.attr.selectableItemBackground, value, true);
         return getResources().getDrawable(value.resourceId, getTheme());
-    }
-
-    private int autostartStatusText(AutostartStatusReader.Status status) {
-        if (status == AutostartStatusReader.Status.ENABLED) return R.string.autostart_enabled;
-        if (status == AutostartStatusReader.Status.PARTIAL) return R.string.autostart_partial;
-        if (status == AutostartStatusReader.Status.DISABLED) return R.string.autostart_disabled;
-        return R.string.autostart_unknown;
     }
 
     private int autostartStatusTextColor(AutostartStatusReader.Status status) {
@@ -872,37 +860,12 @@ public class MainActivity extends Activity {
         statusMessage.setVisibility(hasMessage ? View.VISIBLE : View.GONE);
         if (hasMessage) statusMessage.setText(firstLine.trim());
 
-        int autostartTone = selfAutostart == AutostartStatusReader.Status.ENABLED ? TONE_GOOD
-                : selfAutostart == AutostartStatusReader.Status.UNKNOWN ? TONE_NEUTRAL : TONE_BAD;
         boolean visibleForeground = notification && enabled && GuardService.canShowPersistentNotification(this);
-
-        java.util.List<StatusItem> items = new java.util.ArrayList<>();
-        items.add(new StatusItem(R.string.status_label_permission,
-                canWrite ? R.string.status_value_granted : R.string.status_value_not_granted,
-                canWrite ? TONE_GOOD : TONE_BAD,
-                canWrite ? null : v -> openWriteSettings()));
-        items.add(new StatusItem(R.string.status_label_protection,
-                enabled ? R.string.status_value_enabled : R.string.status_value_disabled,
-                enabled ? TONE_GOOD : TONE_WARN, null));
-        items.add(new StatusItem(R.string.status_label_required_item,
-                present ? R.string.status_value_yes : R.string.status_value_no,
-                present ? TONE_GOOD : TONE_BAD, null));
-        items.add(new StatusItem(R.string.status_label_background_mode,
-                visibleForeground ? R.string.status_value_foreground : R.string.status_value_quiet,
-                visibleForeground ? TONE_GOOD : TONE_WARN, null));
-        items.add(new StatusItem(R.string.status_label_self_whitelist,
-                selfWhitelisted ? R.string.status_value_yes : R.string.status_value_no,
-                selfWhitelisted ? TONE_GOOD : TONE_BAD,
-                selfWhitelisted ? null : v -> openOwnBatterySettings()));
-        items.add(new StatusItem(R.string.status_label_self_autostart,
-                autostartStatusText(selfAutostart), autostartTone,
-                autostartTone == TONE_GOOD ? null : v -> openOwnAutostartSettings()));
-        // Most severe first (stable), so the row left on top of the collapsed stack is
-        // the one that needs attention.
-        java.util.Collections.sort(items, (x, y) -> Integer.compare(severity(x.tone), severity(y.tone)));
+        java.util.List<StatusTiles.Item> items = StatusTiles.build(new StatusTiles.State(
+                canWrite, enabled, present, visibleForeground, selfWhitelisted, selfAutostart));
         for (int i = 0; i < statusTiles.length && i < items.size(); i++) {
-            StatusItem item = items.get(i);
-            bindStatusRow(statusTiles[i], item.labelRes, item.valueRes, item.tone, item.action);
+            StatusTiles.Item item = items.get(i);
+            bindStatusRow(statusTiles[i], item.labelRes, item.valueRes, item.tone, tileAction(item.action));
         }
         currentValueText.setText(buildWhitelistValue(current));
         permissionBtn.setVisibility(canWrite ? View.GONE : View.VISIBLE);
@@ -914,30 +877,22 @@ public class MainActivity extends Activity {
         statusHeadline.setCompoundDrawablesRelativeWithIntrinsicBounds(iconRes, 0, 0, 0);
     }
 
-    private static final int TONE_GOOD = 0;
-    private static final int TONE_WARN = 1;
-    private static final int TONE_BAD = 2;
-    private static final int TONE_NEUTRAL = 3;
-
-    private static final class StatusItem {
-        final int labelRes;
-        final int valueRes;
-        final int tone;
-        final View.OnClickListener action;
-
-        StatusItem(int labelRes, int valueRes, int tone, View.OnClickListener action) {
-            this.labelRes = labelRes;
-            this.valueRes = valueRes;
-            this.tone = tone;
-            this.action = action;
-        }
+    private void protectNow() {
+        SettingsGuard.saveConfig(this, keyEdit.getText().toString(), itemEdit.getText().toString());
+        SettingsGuard.Result result = SettingsGuard.repair(this);
+        if (result.changed) FcmReconnect.kick(this);
+        refreshStatus(result.message);
     }
 
-    private static int severity(int tone) {
-        if (tone == TONE_BAD) return 0;
-        if (tone == TONE_WARN) return 1;
-        if (tone == TONE_NEUTRAL) return 2;
-        return 3;
+    private View.OnClickListener tileAction(StatusTiles.Action action) {
+        if (action == null) return null;
+        switch (action) {
+            case OPEN_WRITE_SETTINGS: return v -> openWriteSettings();
+            case PROTECT_NOW: return v -> protectNow();
+            case OPEN_OWN_BATTERY: return v -> openOwnBatterySettings();
+            case OPEN_OWN_AUTOSTART: return v -> openOwnAutostartSettings();
+            default: return null;
+        }
     }
 
     /** The tint composited over the card surface: opaque, so stacked rows hide each other. */
@@ -960,12 +915,12 @@ public class MainActivity extends Activity {
         TextView label = row.findViewById(R.id.statusRowLabel);
         TextView value = row.findViewById(R.id.statusRowValue);
         TextView chevron = row.findViewById(R.id.statusRowChevron);
-        int tintRes = tone == TONE_GOOD ? R.attr.pal_status_value_green_bg
-                : tone == TONE_WARN ? R.attr.pal_status_value_yellow_bg
-                : tone == TONE_NEUTRAL ? R.attr.pal_status_value_neutral_bg : R.attr.pal_status_value_red_bg;
-        int valueColorRes = tone == TONE_GOOD ? R.attr.pal_badge_text_green
-                : tone == TONE_WARN ? R.attr.pal_badge_text_yellow
-                : tone == TONE_NEUTRAL ? R.attr.pal_badge_text_neutral : R.attr.pal_badge_text_red;
+        int tintRes = tone == StatusTiles.TONE_GOOD ? R.attr.pal_status_value_green_bg
+                : tone == StatusTiles.TONE_WARN ? R.attr.pal_status_value_yellow_bg
+                : tone == StatusTiles.TONE_NEUTRAL ? R.attr.pal_status_value_neutral_bg : R.attr.pal_status_value_red_bg;
+        int valueColorRes = tone == StatusTiles.TONE_GOOD ? R.attr.pal_badge_text_green
+                : tone == StatusTiles.TONE_WARN ? R.attr.pal_badge_text_yellow
+                : tone == StatusTiles.TONE_NEUTRAL ? R.attr.pal_badge_text_neutral : R.attr.pal_badge_text_red;
 
         label.setText(labelRes);
         value.setText(valueRes);
