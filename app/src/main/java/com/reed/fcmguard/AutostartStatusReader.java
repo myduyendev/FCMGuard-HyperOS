@@ -34,8 +34,7 @@ public final class AutostartStatusReader {
 
     public static Status check(Context context, String packageName) {
         try {
-            ApplicationInfo info = context.getPackageManager().getApplicationInfo(packageName, 0);
-            return check(context, packageName, info.uid);
+            return check(context, packageName, uidOf(context, packageName));
         } catch (Throwable ignored) {
             return Status.UNKNOWN;
         }
@@ -44,12 +43,11 @@ public final class AutostartStatusReader {
     /** Same as {@link #check(Context, String)} but reuses a uid the caller already knows. */
     public static Status check(Context context, String packageName, int uid) {
         try {
-            AppOpsManager manager = (AppOpsManager) context.getSystemService(Context.APP_OPS_SERVICE);
-            Method method = checkOpMethod();
-            if (manager == null || method == null) return Status.UNKNOWN;
+            Query query = Query.open(context, packageName, uid);
+            if (query == null) return Status.UNKNOWN;
 
-            Integer primary = checkOp(method, manager, OP_MIUI_AUTOSTART, uid, packageName);
-            Integer switchOp = checkOp(method, manager, OP_MIUI_AUTOSTART_SWITCH, uid, packageName);
+            Integer primary = query.mode(OP_MIUI_AUTOSTART);
+            Integer switchOp = query.mode(OP_MIUI_AUTOSTART_SWITCH);
 
             if (isAllowed(primary) && isAllowed(switchOp)) return Status.ENABLED;
             if (isIgnored(primary) && isIgnored(switchOp)) return Status.DISABLED;
@@ -69,13 +67,43 @@ public final class AutostartStatusReader {
      */
     public static boolean isVendorQueryAvailable(Context context, String packageName) {
         try {
-            AppOpsManager manager = (AppOpsManager) context.getSystemService(Context.APP_OPS_SERVICE);
-            Method method = checkOpMethod();
-            if (manager == null || method == null) return false;
-            int uid = context.getPackageManager().getApplicationInfo(packageName, 0).uid;
-            return checkOp(method, manager, OP_MIUI_AUTOSTART, uid, packageName) != null;
+            Query query = Query.open(context, packageName, uidOf(context, packageName));
+            return query != null && query.mode(OP_MIUI_AUTOSTART) != null;
         } catch (Throwable ignored) {
             return false;
+        }
+    }
+
+    private static int uidOf(Context context, String packageName) throws Exception {
+        ApplicationInfo info = context.getPackageManager().getApplicationInfo(packageName, 0);
+        return info.uid;
+    }
+
+    /** The AppOps service and the reflected checkOpNoThrow, bound to one package. */
+    private static final class Query {
+        private final AppOpsManager manager;
+        private final Method method;
+        private final int uid;
+        private final String packageName;
+
+        private Query(AppOpsManager manager, Method method, int uid, String packageName) {
+            this.manager = manager;
+            this.method = method;
+            this.uid = uid;
+            this.packageName = packageName;
+        }
+
+        /** Null when this ROM has no AppOps service or no int-op checkOpNoThrow. */
+        static Query open(Context context, String packageName, int uid) {
+            AppOpsManager manager = (AppOpsManager) context.getSystemService(Context.APP_OPS_SERVICE);
+            Method method = checkOpMethod();
+            if (manager == null || method == null) return null;
+            return new Query(manager, method, uid, packageName);
+        }
+
+        /** The op's mode, or null when the ROM rejects the op. */
+        Integer mode(int op) {
+            return checkOp(method, manager, op, uid, packageName);
         }
     }
 
