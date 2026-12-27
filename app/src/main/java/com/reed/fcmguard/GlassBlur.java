@@ -125,7 +125,7 @@ final class GlassBlur {
      * tint, with the same bottom fade, instead of leaving a hole.
      */
     private void drawFlat(Canvas canvas, int width, int height, float cornerRadius) {
-        int color = tintColor != 0 ? over(tintColor, baseColor) : baseColor;
+        int color = tintColor != 0 ? AppColors.over(tintColor, baseColor) : baseColor;
         flatPaint.setColor(color);
         if (bottomFadePx > 0f) {
             float fadeStart = Math.max(0f, height - bottomFadePx);
@@ -139,15 +139,6 @@ final class GlassBlur {
         } else {
             canvas.drawRect(0f, 0f, width, height, flatPaint);
         }
-    }
-
-    /** {@code top} (with alpha) laid over the opaque {@code base}. */
-    private static int over(int top, int base) {
-        float a = (top >>> 24) / 255f;
-        int r = Math.round(((top >> 16) & 0xFF) * a + ((base >> 16) & 0xFF) * (1f - a));
-        int g = Math.round(((top >> 8) & 0xFF) * a + ((base >> 8) & 0xFF) * (1f - a));
-        int b = Math.round((top & 0xFF) * a + (base & 0xFF) * (1f - a));
-        return 0xFF000000 | (r << 16) | (g << 8) | b;
     }
 
     void release() {
