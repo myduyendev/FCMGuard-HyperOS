@@ -4,10 +4,10 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done (device verification pending)
 
-- [ ] Candidate lists (order, components, extras) are a pure, JVM-tested class
-- [ ] The autostart tile no longer starts with the "Other permissions" editor
-- [ ] Each attempt that resolves logs `settings_opened` with ok=true|false; nothing resolving logs `component=none ok=false`
-- [ ] No new permissions
-- [ ] Unit tests, assembleDebug and assembleRelease pass
+- [x] Candidate lists (order, components, extras) are a pure, JVM-tested class
+- [x] The autostart tile no longer starts with the "Other permissions" editor
+- [x] Each attempt that resolves logs `settings_opened` with ok=true|false; nothing resolving logs `component=none ok=false`
+- [x] No new permissions
+- [x] Unit tests, assembleDebug and assembleRelease pass

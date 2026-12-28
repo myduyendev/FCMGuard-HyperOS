@@ -4,11 +4,11 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done (device verification pending)
 
-- [ ] Pure, JVM-tested rule: hidden = protection && pref && !shown; the tile is WARN with an action only then
-- [ ] Tile action opens the channel settings, falling back to app notification settings
-- [ ] Strings in en, de, es, fr, ja, ko, pt, ru, zh-rCN, zh-rTW
-- [ ] `notification_channel state=blocked|ok` logged only on change
-- [ ] Existing six-tile layout unchanged otherwise
-- [ ] Unit tests, assembleDebug and assembleRelease pass
+- [x] Pure, JVM-tested rule: hidden = protection && pref && !shown; the tile is WARN with an action only then
+- [x] Tile action opens the channel settings, falling back to app notification settings
+- [x] Strings in en, de, es, fr, ja, ko, pt, ru, zh-rCN, zh-rTW
+- [x] `notification_channel state=blocked|ok` logged only on change
+- [x] Existing six-tile layout unchanged otherwise
+- [x] Unit tests, assembleDebug and assembleRelease pass

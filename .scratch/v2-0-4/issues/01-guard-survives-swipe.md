@@ -4,11 +4,11 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done (device verification pending)
 
-- [ ] Pure, JVM-tested policy decides whether to schedule (protection on) and formats `restart_scheduled from=task_removed|destroyed delay_ms=…`
-- [ ] `onTaskRemoved` and `onDestroy` (protection still on) schedule the restart; protection off cancels it
-- [ ] The restart uses ELAPSED_REALTIME (non-waking), foreground start when the persistent pref is on (API 26+)
-- [ ] A restart started by the alarm is distinguishable in `service_start` (`intent=restart_alarm`)
-- [ ] No new permissions, wake locks or periodic timers; targetSdk stays 22
-- [ ] Unit tests, assembleDebug and assembleRelease pass
+- [x] Pure, JVM-tested policy decides whether to schedule (protection on) and formats `restart_scheduled from=task_removed|destroyed delay_ms=…`
+- [x] `onTaskRemoved` and `onDestroy` (protection still on) schedule the restart; protection off cancels it
+- [x] The restart uses ELAPSED_REALTIME (non-waking), foreground start when the persistent pref is on (API 26+)
+- [x] A restart started by the alarm is distinguishable in `service_start` (`intent=restart_alarm`)
+- [x] No new permissions, wake locks or periodic timers; targetSdk stays 22
+- [x] Unit tests, assembleDebug and assembleRelease pass

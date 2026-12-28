@@ -4,9 +4,9 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done (device verification pending)
 
-- [ ] Detail formatting is a pure, JVM-tested function (pid, age, new/same, unknown age)
-- [ ] `service_created` uses it
-- [ ] 500-line cap and privacy rules unchanged (no package lists)
-- [ ] Unit tests, assembleDebug and assembleRelease pass
+- [x] Detail formatting is a pure, JVM-tested function (pid, age, new/same, unknown age)
+- [x] `service_created` uses it
+- [x] 500-line cap and privacy rules unchanged (no package lists)
+- [x] Unit tests, assembleDebug and assembleRelease pass
