@@ -83,11 +83,15 @@ jobs:
             ALIAS=fcmguarddebug
             KEY_PASS=android
             SOURCE=legacy-cache
-          elif [ "$GITHUB_REF" = "refs/heads/main" ]; then
+          elif [ "$GITHUB_REF" = "refs/heads/main" ] && [ "$GITHUB_REPOSITORY" = "ReedGAOOO/FCMGuard-HyperOS" ]; then
             echo "::error::No release signing key. Add the SIGNING_KEYSTORE_BASE64, SIGNING_KEYSTORE_PASSWORD and SIGNING_KEY_ALIAS repository secrets (README: Release signing). Refusing to publish a release signed with a throwaway key, because users could not upgrade over it."
             exit 1
           else
-            # Branch builds without secrets: throwaway key, test artifacts only.
+            # Branch builds, and main in copies of the repo without signing secrets:
+            # throwaway key, test artifact only (the publish steps skip ephemeral builds).
+            if [ "$GITHUB_REF" = "refs/heads/main" ]; then
+              echo "::warning::No release signing key; building with a throwaway key and not publishing a release."
+            fi
             STORE_PASS=$(openssl rand -hex 16)
             echo "::add-mask::$STORE_PASS"
             ALIAS=fcmguard-ephemeral
@@ -111,6 +115,9 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.7'
+
+      - name: Run unit tests
+        run: gradle :app:testDebugUnitTest --stacktrace
 
       - name: Build release APK
         run: gradle :app:assembleRelease --stacktrace
