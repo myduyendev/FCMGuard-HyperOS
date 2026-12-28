@@ -9,7 +9,7 @@ public class DiagnosticsReportTest {
     @Test public void emptySnapshotPrintsUnknownForEveryValue() {
         String expected = ""
                 + "[report]\n"
-                + "format: 2\n"
+                + "format: 3\n"
                 + "generated: unknown\n"
                 + "\n"
                 + "[app]\n"
@@ -85,7 +85,10 @@ public class DiagnosticsReportTest {
                 + "allowed_now: unknown\n"
                 + "\n"
                 + "[fcm-apps]\n"
-                + "scan: not scanned\n";
+                + "scan: not scanned\n"
+                + "\n"
+                + "[apps]\n"
+                + "count: unknown\n";
         assertEquals(expected, DiagnosticsReport.format(new DiagnosticsReport.Snapshot()));
     }
 
@@ -154,10 +157,11 @@ public class DiagnosticsReportTest {
         s.standbyBucket = 10;
         s.backgroundRestricted = false;
         s.deviceIdle = false;
+        s.apps = new java.util.ArrayList<>();
 
         String expected = ""
                 + "[report]\n"
-                + "format: 2\n"
+                + "format: 3\n"
                 + "generated: 2026-12-27T10:15:30+07:00\n"
                 + "\n"
                 + "[app]\n"
@@ -239,7 +243,10 @@ public class DiagnosticsReportTest {
                 + "total: 7\n"
                 + "enabled: 4\n"
                 + "attention: 1\n"
-                + "unknown: 2\n";
+                + "unknown: 2\n"
+                + "\n"
+                + "[apps]\n"
+                + "count: 0\n";
         assertEquals(expected, DiagnosticsReport.format(s));
     }
 
@@ -338,5 +345,61 @@ public class DiagnosticsReportTest {
         String report = DiagnosticsReport.format(s);
         org.junit.Assert.assertTrue(report.contains("\nlast_boot: 2026-12-26T01:12:26Z\n"));
         org.junit.Assert.assertTrue(report.contains("\nuptime: 01:02:03\n"));
+    }
+
+    /**
+     * Each app prints its package, then its readings in a fixed order. A notification
+     * reading is printed only when it could be read; an uninstalled app prints only what
+     * is known about it.
+     */
+    @Test public void appsSectionListsEachAppWithItsReadings() {
+        DiagnosticsReport.Snapshot s = new DiagnosticsReport.Snapshot();
+        DiagnosticsReport.App zalo = new DiagnosticsReport.App("com.zing.zalo");
+        zalo.installed = true;
+        zalo.enabled = true;
+        zalo.versionName = "25.12.01";
+        zalo.inWhitelist = true;
+        zalo.autostart = AutostartStatusReader.Status.DISABLED;
+        zalo.ignoringBatteryOptimizations = false;
+        zalo.backgroundRestricted = true;
+        zalo.stopped = false;
+        DiagnosticsReport.App gmail = new DiagnosticsReport.App("com.google.android.gm");
+        gmail.installed = true;
+        gmail.inWhitelist = false;
+        gmail.autostart = AutostartStatusReader.Status.ENABLED;
+        gmail.notifications = true;
+        DiagnosticsReport.App gone = new DiagnosticsReport.App("com.gone.app");
+        gone.installed = false;
+        gone.inWhitelist = true;
+        s.apps = java.util.Arrays.asList(zalo, gmail, gone);
+
+        String report = DiagnosticsReport.format(s);
+        String expected = ""
+                + "\n[apps]\n"
+                + "count: 3\n"
+                + "app.1: com.zing.zalo\n"
+                + "app.1.installed: yes\n"
+                + "app.1.enabled: yes\n"
+                + "app.1.version_name: 25.12.01\n"
+                + "app.1.in_whitelist: yes\n"
+                + "app.1.autostart: DISABLED\n"
+                + "app.1.ignoring_battery_optimizations: no\n"
+                + "app.1.background_restricted: yes\n"
+                + "app.1.stopped: no\n"
+                + "app.2: com.google.android.gm\n"
+                + "app.2.installed: yes\n"
+                + "app.2.enabled: unknown\n"
+                + "app.2.version_name: unknown\n"
+                + "app.2.in_whitelist: no\n"
+                + "app.2.autostart: ENABLED\n"
+                + "app.2.ignoring_battery_optimizations: unknown\n"
+                + "app.2.background_restricted: unknown\n"
+                + "app.2.stopped: unknown\n"
+                + "app.2.notifications: yes\n"
+                + "app.3: com.gone.app\n"
+                + "app.3.installed: no\n"
+                + "app.3.in_whitelist: yes\n";
+        org.junit.Assert.assertTrue(report, report.endsWith(expected));
+        org.junit.Assert.assertTrue(report.contains("\n[fcm-apps]\nscan: not scanned\n\n[apps]\n"));
     }
 }

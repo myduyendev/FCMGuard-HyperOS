@@ -9,8 +9,33 @@ package com.reed.fcmguard;
  * {@link #format} is pure; {@link DiagnosticsCollector} fills the snapshot on a device.
  */
 final class DiagnosticsReport {
-    static final int FORMAT_VERSION = 2;
+    static final int FORMAT_VERSION = 3;
     private static final String UNKNOWN = "unknown";
+
+    /**
+     * One app described in {@code [apps]}. A null field could not be read and prints
+     * "unknown", except {@link #notifications}, which is left out when unreadable.
+     */
+    static final class App {
+        final String packageName;
+        Boolean installed;
+        Boolean enabled;
+        String versionName;
+        Boolean inWhitelist;
+        /** Vendor Autostart query; UNKNOWN when the ROM does not answer it. */
+        AutostartStatusReader.Status autostart;
+        Boolean ignoringBatteryOptimizations;
+        /** AppOps RUN_ANY_IN_BACKGROUND for the app's uid. */
+        Boolean backgroundRestricted;
+        /** ApplicationInfo.FLAG_STOPPED: force-stopped, or never launched since install. */
+        Boolean stopped;
+        /** Whether the app may post notifications; null (line omitted) when unreadable. */
+        Boolean notifications;
+
+        App(String packageName) {
+            this.packageName = packageName;
+        }
+    }
 
     /** One reading of the device. A null field could not be read and prints "unknown". */
     static final class Snapshot {
@@ -103,6 +128,10 @@ final class DiagnosticsReport {
         Integer standbyBucket;
         Boolean backgroundRestricted;
         Boolean deviceIdle;
+
+        // Format 3 additions.
+        /** The apps of {@link ReportedApps#pick}, in that order; null when not collected. */
+        java.util.List<App> apps;
     }
 
     private DiagnosticsReport() {}
@@ -207,6 +236,12 @@ final class DiagnosticsReport {
             line(out, "attention", s.fcmAttention);
             line(out, "unknown", s.fcmUnknown);
         }
+
+        section(out, "apps");
+        line(out, "count", s.apps == null ? null : s.apps.size());
+        if (s.apps != null) {
+            for (int i = 0; i < s.apps.size(); i++) app(out, "app." + (i + 1), s.apps.get(i));
+        }
         return out.toString();
     }
 
@@ -224,6 +259,24 @@ final class DiagnosticsReport {
         if (autostart == null) autostart = AutostartStatusReader.Status.UNKNOWN;
         return Headline.of(s.protectionEnabled, s.canWriteSettings, s.requiredItemPresent,
                 s.selfWhitelisted, autostart).reportText;
+    }
+
+    private static void app(StringBuilder out, String key, App a) {
+        line(out, key, a.packageName);
+        String k = key + ".";
+        line(out, k + "installed", a.installed);
+        if (Boolean.FALSE.equals(a.installed)) {
+            line(out, k + "in_whitelist", a.inWhitelist);
+            return;
+        }
+        line(out, k + "enabled", a.enabled);
+        line(out, k + "version_name", a.versionName);
+        line(out, k + "in_whitelist", a.inWhitelist);
+        line(out, k + "autostart", a.autostart);
+        line(out, k + "ignoring_battery_optimizations", a.ignoringBatteryOptimizations);
+        line(out, k + "background_restricted", a.backgroundRestricted);
+        line(out, k + "stopped", a.stopped);
+        if (a.notifications != null) line(out, k + "notifications", a.notifications);
     }
 
     private static String chinaRom(RomRegion region) {

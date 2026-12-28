@@ -151,7 +151,7 @@ final class DiagnosticsCollector {
             s.gmsVersionName = gms.versionName;
             s.gmsVersionCode = versionCode(gms);
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                s.gmsBackgroundRestricted = read(() -> backgroundRestrictedByAppOps(app, gms.applicationInfo.uid));
+                s.gmsBackgroundRestricted = read(() -> backgroundRestrictedByAppOps(app, gms.applicationInfo.uid, GMS));
             }
         } catch (PackageManager.NameNotFoundException e) {
             s.gmsInstalled = false;
@@ -194,6 +194,15 @@ final class DiagnosticsCollector {
             s.fcmAttention = lastScan.attentionCount;
             s.fcmUnknown = lastScan.unknownCount;
         }
+
+        final List<String> whitelisted = s.whitelist;
+        s.apps = read(() -> {
+            List<DiagnosticsReport.App> apps = new ArrayList<>();
+            for (String pkg : ReportedApps.pick(whitelisted, p -> isInstalled(pm, p))) {
+                apps.add(app(app, pm, power, pkg, whitelisted));
+            }
+            return apps;
+        });
         return s;
     }
 
@@ -220,14 +229,59 @@ final class DiagnosticsCollector {
         }
     }
 
+    private static boolean isInstalled(PackageManager pm, String pkg) {
+        try {
+            pm.getApplicationInfo(pkg, 0);
+            return true;
+        } catch (Throwable notInstalledOrUnreadable) {
+            return false;
+        }
+    }
+
+    /**
+     * One app's readings. Nothing here needs a permission at targetSdk 22: no package
+     * visibility filtering applies, and AppOps checks, battery-optimization exemptions and
+     * ApplicationInfo flags are readable for any package. Whether another app may post
+     * notifications is not (NotificationManager only answers for the caller), so that
+     * field stays null and its line is left out.
+     */
+    private static DiagnosticsReport.App app(Context app, PackageManager pm, PowerManager power,
+            String pkg, List<String> whitelist) {
+        DiagnosticsReport.App a = new DiagnosticsReport.App(pkg);
+        a.inWhitelist = whitelist == null ? null : whitelist.contains(pkg);
+        PackageInfo info;
+        try {
+            info = pm.getPackageInfo(pkg, 0);
+            a.installed = true;
+        } catch (PackageManager.NameNotFoundException e) {
+            a.installed = false;
+            return a;
+        } catch (Throwable unreadable) {
+            return a;
+        }
+        if (info == null || info.applicationInfo == null) return a;
+        final ApplicationInfo ai = info.applicationInfo;
+        a.enabled = read(() -> ai.enabled);
+        a.versionName = info.versionName;
+        a.stopped = read(() -> (ai.flags & ApplicationInfo.FLAG_STOPPED) != 0);
+        a.autostart = AutostartStatusReader.check(app, pkg, ai.uid);
+        if (power != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            a.ignoringBatteryOptimizations = read(() -> power.isIgnoringBatteryOptimizations(pkg));
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            a.backgroundRestricted = read(() -> backgroundRestrictedByAppOps(app, ai.uid, pkg));
+        }
+        return a;
+    }
+
     /**
      * The user's "restrict background activity" switch for another app, read from its
      * app op (no permission needed to check). Null when the mode is neither allowed nor ignored.
      */
     @SuppressWarnings("deprecation")
-    private static Boolean backgroundRestrictedByAppOps(Context app, int uid) {
+    private static Boolean backgroundRestrictedByAppOps(Context app, int uid, String pkg) {
         AppOpsManager ops = (AppOpsManager) app.getSystemService(Context.APP_OPS_SERVICE);
-        int mode = ops.checkOpNoThrow(OP_RUN_ANY_IN_BACKGROUND, uid, GMS);
+        int mode = ops.checkOpNoThrow(OP_RUN_ANY_IN_BACKGROUND, uid, pkg);
         if (mode == AppOpsManager.MODE_ALLOWED) return false;
         if (mode == AppOpsManager.MODE_IGNORED) return true;
         return null;
