@@ -14,8 +14,8 @@ android {
         applicationId "com.reed.fcmguard"
         minSdk 21
         targetSdk 22
-        versionCode 36
-        versionName "2.0.4"
+        versionCode 37
+        versionName "2.0.5"
     }
 
     signingConfigs {
