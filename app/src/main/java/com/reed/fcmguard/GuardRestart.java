@@ -51,9 +51,13 @@ final class GuardRestart {
             ServiceStart.Mode mode = ServiceStart.mode(true,
                     SettingsGuard.usePersistentNotification(context));
             if (mode == ServiceStart.Mode.FOREGROUND) GuardService.ensureNotificationChannel(context);
-            PendingIntent pi = pendingIntent(context,
-                    ServiceStart.usesForegroundStart(mode, Build.VERSION.SDK_INT),
-                    PendingIntent.FLAG_UPDATE_CURRENT);
+            boolean foreground = ServiceStart.usesForegroundStart(mode, Build.VERSION.SDK_INT);
+            // The foreground and plain starts are different PendingIntents, so
+            // FLAG_UPDATE_CURRENT does not replace one with the other. Drop a pending alarm
+            // of the other kind: a stale foreground start fired after the notification pref
+            // was turned off would never call startForeground() and crash on API 26+.
+            cancelKind(context, alarms, !foreground);
+            PendingIntent pi = pendingIntent(context, foreground, PendingIntent.FLAG_UPDATE_CURRENT);
             long at = SystemClock.elapsedRealtime() + DELAY_MS;
             // Exact so "a few seconds" stays a few seconds; allowed without a permission
             // for targetSdk 22. Still non-waking.
@@ -74,21 +78,24 @@ final class GuardRestart {
         try {
             AlarmManager alarms = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
             if (alarms == null) return;
-            for (boolean foreground : new boolean[] {false, true}) {
-                if (foreground && Build.VERSION.SDK_INT < Build.VERSION_CODES.O) continue;
-                PendingIntent pi = pendingIntent(context, foreground, PendingIntent.FLAG_NO_CREATE);
-                if (pi != null) {
-                    alarms.cancel(pi);
-                    pi.cancel();
-                }
-            }
+            cancelKind(context, alarms, false);
+            cancelKind(context, alarms, true);
         } catch (Throwable ignored) {
+        }
+    }
+
+    private static void cancelKind(Context context, AlarmManager alarms, boolean foreground) {
+        if (foreground && Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
+        PendingIntent pi = pendingIntent(context, foreground, PendingIntent.FLAG_NO_CREATE);
+        if (pi != null) {
+            alarms.cancel(pi);
+            pi.cancel();
         }
     }
 
     private static PendingIntent pendingIntent(Context context, boolean foreground, int flags) {
         Intent service = new Intent(context, GuardService.class).putExtra(EXTRA_FROM_ALARM, true);
-        flags |= PendingIntent.FLAG_IMMUTABLE;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) flags |= PendingIntent.FLAG_IMMUTABLE;
         if (foreground && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             return PendingIntent.getForegroundService(context, REQUEST_CODE, service, flags);
         }

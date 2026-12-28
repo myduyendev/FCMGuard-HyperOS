@@ -27,10 +27,12 @@ public final class HyperOsSettings {
 
     /**
      * Starts the first candidate that resolves and starts. Every resolving attempt logs
-     * settings_opened ok=true|false; when none opens, one component=none ok=false line.
+     * settings_opened ok=true|false; when no candidate resolves, one component=none ok=false
+     * line (a candidate that resolved but failed is already logged with its component).
      */
     private static boolean launchFirst(Context context, String target,
             java.util.List<SettingsTargets.Candidate> candidates) {
+        boolean anyResolved = false;
         for (SettingsTargets.Candidate candidate : candidates) {
             if (Build.VERSION.SDK_INT < candidate.minSdk) continue;
             Intent intent = toIntent(candidate);
@@ -39,6 +41,7 @@ public final class HyperOsSettings {
             } catch (Throwable t) {
                 continue;
             }
+            anyResolved = true;
             boolean ok;
             try {
                 context.startActivity(intent);
@@ -49,7 +52,9 @@ public final class HyperOsSettings {
             EventLogs.record(context, "settings_opened", SettingsTargets.logDetails(target, candidate, ok));
             if (ok) return true;
         }
-        EventLogs.record(context, "settings_opened", SettingsTargets.logDetails(target, null, false));
+        if (!anyResolved) {
+            EventLogs.record(context, "settings_opened", SettingsTargets.logDetails(target, null, false));
+        }
         return false;
     }
 

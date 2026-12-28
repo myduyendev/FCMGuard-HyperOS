@@ -790,14 +790,8 @@ public class MainActivity extends Activity {
      * background executor; the dialog says "Collecting" until the report is ready.
      */
     private void showDiagnosticsReport() {
-        int pad = Math.round(20 * getResources().getDisplayMetrics().density);
-        TextView body = new TextView(this);
+        TextView body = newReportBody();
         body.setText(R.string.diagnostics_report_collecting);
-        body.setTextColor(AppColors.get(this, R.attr.pal_text_primary));
-        body.setTextSize(12);
-        body.setTypeface(Typeface.MONOSPACE);
-        body.setTextIsSelectable(true);
-        body.setPadding(pad, pad / 2, pad, 0);
         ScrollView scroll = new ScrollView(this);
         scroll.addView(body);
 
@@ -837,16 +831,11 @@ public class MainActivity extends Activity {
 
     /**
      * Shows the event log (header, then entries newest last) with Copy / Clear / Close.
-     * The entries are already in memory, so no background read is needed.
+     * The text is built on the background executor: until the stored log has been read
+     * once, building it reads the log file.
      */
     private void showEventLog() {
-        int pad = Math.round(20 * getResources().getDisplayMetrics().density);
-        TextView body = new TextView(this);
-        body.setTextColor(AppColors.get(this, R.attr.pal_text_primary));
-        body.setTextSize(12);
-        body.setTypeface(Typeface.MONOSPACE);
-        body.setTextIsSelectable(true);
-        body.setPadding(pad, pad / 2, pad, 0);
+        TextView body = newReportBody();
         ScrollView scroll = new ScrollView(this);
         scroll.addView(body);
 
@@ -854,12 +843,7 @@ public class MainActivity extends Activity {
         String version = appVersionLabel();
         // The log is never empty here: app_opened is logged before the page exists and
         // Clear leaves a log_cleared line, so there is no empty state to show.
-        Runnable render = () -> {
-            body.setText(log.report(version));
-            // Newest entries are last: open scrolled to the bottom.
-            scroll.post(() -> scroll.fullScroll(View.FOCUS_DOWN));
-        };
-        render.run();
+        renderEventLog(log, version, body, scroll, false);
 
         if (eventLogDialog != null) eventLogDialog.dismiss();
         AlertDialog dialog = new AlertDialog.Builder(this, R.style.FcmAlertDialog)
@@ -878,10 +862,39 @@ public class MainActivity extends Activity {
         eventLogDialog = dialog;
         dialog.show();
         // Clear keeps the dialog open so the user sees the result.
-        dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v -> {
-            log.clear();
-            render.run();
-        });
+        dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v ->
+                renderEventLog(log, version, body, scroll, true));
+    }
+
+    /** Builds the event-log text on the background executor (clearing first if asked), then shows it. */
+    private void renderEventLog(EventLog log, String version, TextView body, ScrollView scroll,
+            boolean clearFirst) {
+        try {
+            backgroundExecutor.execute(() -> {
+                if (clearFirst) log.clear();
+                String text = log.report(version);
+                uiHandler.post(() -> {
+                    if (isFinishing() || isDestroyed()) return;
+                    body.setText(text);
+                    // Newest entries are last: open scrolled to the bottom.
+                    scroll.post(() -> scroll.fullScroll(View.FOCUS_DOWN));
+                });
+            });
+        } catch (java.util.concurrent.RejectedExecutionException ignored) {
+            // Activity is being destroyed.
+        }
+    }
+
+    /** The selectable monospace text body shared by the report and event-log dialogs. */
+    private TextView newReportBody() {
+        int pad = Dimens.dp(this, 20);
+        TextView body = new TextView(this);
+        body.setTextColor(AppColors.get(this, R.attr.pal_text_primary));
+        body.setTextSize(12);
+        body.setTypeface(Typeface.MONOSPACE);
+        body.setTextIsSelectable(true);
+        body.setPadding(pad, pad / 2, pad, 0);
+        return body;
     }
 
     private String appVersionLabel() {
