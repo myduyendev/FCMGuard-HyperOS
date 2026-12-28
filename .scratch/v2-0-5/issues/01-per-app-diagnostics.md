@@ -13,10 +13,10 @@ Privacy: only package names of whitelisted apps and the three named messaging ap
 
 **Blocked by:** None (can start immediately)
 
-**Status:** open
+**Status:** done (device verification pending)
 
-- [ ] Pure, JVM-tested policy picks the packages (whitelist order, dedupe, installed extras appended)
-- [ ] Pure formatter prints `[apps]` with stable key order; report format is 3
-- [ ] Collector fills the per-app fields on the background thread, every read guarded, no new permissions
-- [ ] versionCode 37, versionName 2.0.5; signing untouched
-- [ ] Unit tests, assembleDebug and assembleRelease pass
+- [x] Pure, JVM-tested policy picks the packages (whitelist order, dedupe, installed extras appended)
+- [x] Pure formatter prints `[apps]` with stable key order; report format is 3
+- [x] Collector fills the per-app fields on the background thread, every read guarded, no new permissions
+- [x] versionCode 37, versionName 2.0.5; signing untouched
+- [x] Unit tests, assembleDebug and assembleRelease pass
