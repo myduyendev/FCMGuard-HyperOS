@@ -78,7 +78,8 @@ public class GuardService extends Service {
         // something is worth a line, so page opens cannot push guard events out.
         if (configChanged || modeChanged) {
             EventLogs.record(this, "service_start",
-                    "intent", intent == null ? "null_sticky_restart" : "explicit",
+                    "intent", GuardRestart.startKind(intent != null,
+                            intent != null && intent.getBooleanExtra(GuardRestart.EXTRA_FROM_ALARM, false)),
                     "observer", configChanged ? "registered" : "kept",
                     "mode", appliedPersistentMode ? "foreground" : "background",
                     "check", checkNow ? "now" : "scheduled");
@@ -203,11 +204,16 @@ public class GuardService extends Service {
 
     @Override public void onTaskRemoved(Intent rootIntent) {
         EventLogs.record(this, "task_removed");
+        // HyperOS kills the process right after this; ask for a restart before it does.
+        GuardRestart.scheduleIfProtected(this, "task_removed");
         super.onTaskRemoved(rootIntent);
     }
 
     @Override public void onDestroy() {
         EventLogs.record(this, "service_destroyed");
+        // Turning protection off clears the pref before stopping the service, so this
+        // only schedules when the system (not the user) stopped the guard.
+        GuardRestart.scheduleIfProtected(this, "destroyed");
         GuardRunState.SERVICE.stopped();
         handler.removeCallbacksAndMessages(null);
         fallbackScheduled = false;

@@ -450,8 +450,10 @@ public class MainActivity extends Activity {
                 toast(getString(R.string.service_started));
             } else {
                 EventLogs.record(this, "protection_switch", "state", "off");
-                stopService(new Intent(this, GuardService.class));
+                // Pref first: onDestroy() then sees protection off and schedules no restart.
                 SettingsGuard.setProtectionEnabled(this, false);
+                GuardRestart.cancel(this);
+                stopService(new Intent(this, GuardService.class));
                 toast(getString(R.string.service_stopped));
             }
             refreshStatus(null);
