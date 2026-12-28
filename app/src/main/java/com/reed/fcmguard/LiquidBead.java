@@ -1,7 +1,6 @@
 package com.reed.fcmguard;
 
 import static com.reed.fcmguard.BeadColors.black;
-import static com.reed.fcmguard.BeadColors.mix;
 import static com.reed.fcmguard.BeadColors.shade;
 import static com.reed.fcmguard.BeadColors.white;
 import static com.reed.fcmguard.BeadColors.withAlpha;
@@ -72,6 +71,12 @@ final class LiquidBead {
         }
     }
 
+    /** Deep navy used for light-mode shading and shadows (independent of the palette). */
+    private static final int INK = 0xFF0A2540;
+    /** Fixed violet and pink glows that give every palette's backdrop the same aurora. */
+    private static final int GLOW_VIOLET = 0xFF8B5CF6;
+    private static final int GLOW_PINK = 0xFFEC4899;
+
     /** White labels on the accent button reach WCAG AA for normal-size text. */
     static final double PRIMARY_TEXT_CONTRAST = 4.5;
 
@@ -140,10 +145,10 @@ final class LiquidBead {
             if (shadow) d.shadow(black(.55f), 14f, 30f, -10f).shadow(withAlpha(look.accent, .20f), 18f, 36f, -14f);
         } else {
             d.fillV(white(.48f), white(.24f)).specular(white(.85f))
-                    .bottomShade(withAlpha(0xFF0A2540, .07f), 26f).bottomCrescent(withAlpha(0xFF0A2540, .10f), 1.5f)
+                    .bottomShade(withAlpha(INK, .07f), 26f).bottomCrescent(withAlpha(INK, .10f), 1.5f)
                     .highlight(white(1f), 1.5f).ring(withAlpha(look.text, .07f))
                     .edge(white(.98f), white(.30f), withAlpha(look.accent, .50f), white(.70f), 1.5f);
-            if (shadow) d.shadow(withAlpha(look.accent, .26f), 14f, 30f, -10f).shadow(withAlpha(0xFF0A2540, .10f), 2f, 6f, 0f);
+            if (shadow) d.shadow(withAlpha(look.accent, .26f), 14f, 30f, -10f).shadow(withAlpha(INK, .10f), 2f, 6f, 0f);
         }
         return d;
     }
@@ -166,7 +171,7 @@ final class LiquidBead {
         if (look.dark) {
             d.shadow(black(.45f), 6f, 14f, -4f);
         } else {
-            d.shadow(withAlpha(0xFF0A2540, .14f), 6f, 14f, -4f).shadow(withAlpha(look.accent, .16f), 10f, 20f, -8f);
+            d.shadow(withAlpha(INK, .14f), 6f, 14f, -4f).shadow(withAlpha(look.accent, .16f), 10f, 20f, -8f);
         }
         return ripple(look.ripple, d);
     }
@@ -177,9 +182,9 @@ final class LiquidBead {
      */
     static Drawable primary(Look look) {
         int base = BeadColors.readableUnderWhite(look.accent, PRIMARY_TEXT_CONTRAST);
-        int top = look.dark ? base : mix(base, 0xFFFFFFFF, .18f);
+        // The lightest stop is base itself, so the label keeps 4.5:1 everywhere on the capsule.
         BeadDrawable enabled = look.bead(999f)
-                .fillV(top, shade(base, look.dark ? .72f : .84f)).specular(white(.30f))
+                .fillV(base, shade(base, look.dark ? .72f : .84f)).specular(white(.30f))
                 .bottomCrescent(black(.22f), 1.5f).highlight(white(.70f), 1.2f)
                 .edge(white(.75f), white(.10f), white(0f), white(.35f), 1.2f)
                 .shadow(withAlpha(look.accent, .50f), 8f, 18f, -6f);
@@ -211,7 +216,7 @@ final class LiquidBead {
     static Drawable tileOverlay(Look look) {
         return look.bead(10f)
                 .specular(look.dark ? white(.14f) : white(.60f))
-                .bottomCrescent(look.dark ? black(.35f) : withAlpha(0xFF0A2540, .10f), 1.2f)
+                .bottomCrescent(look.dark ? black(.35f) : withAlpha(INK, .10f), 1.2f)
                 .highlight(look.dark ? white(.30f) : white(1f), 1.2f)
                 .edge(look.dark ? white(.40f) : white(.95f), look.dark ? white(.04f) : white(.25f),
                         look.dark ? white(.04f) : white(.20f), look.dark ? white(.18f) : white(.60f), 1f);
@@ -225,8 +230,7 @@ final class LiquidBead {
 
     /** Bead details over the status card's own fill (it casts an elevation shadow). */
     static Drawable statusCardOverlay(Look look, float radiusDp) {
-        BeadDrawable d = body(look, radiusDp, false);
-        return d.fillV(0, 0);
+        return body(look, radiusDp, false).noFill();
     }
 
     /**
@@ -234,6 +238,7 @@ final class LiquidBead {
      * show through, so text stays readable over anything.
      */
     static Drawable sheet(Look look, float radiusDp) {
+        // No outer ring: the panel floats on its elevation shadow instead.
         return body(look, radiusDp, false).fill(look.surface)
                 .fillV(look.dark ? white(.06f) : white(0f), look.dark ? white(0f) : withAlpha(look.accent, .04f))
                 .ring(0);
@@ -262,8 +267,8 @@ final class LiquidBead {
     static Drawable backdrop(Look look) {
         float k = look.dark ? 1.25f : 1.6f;
         int[] colors = {
-                withAlpha(look.accent, .34f * k), withAlpha(0xFF8B5CF6, .24f * k),
-                withAlpha(look.green, .22f * k), withAlpha(0xFFEC4899, .16f * k),
+                withAlpha(look.accent, .34f * k), withAlpha(GLOW_VIOLET, .24f * k),
+                withAlpha(look.green, .22f * k), withAlpha(GLOW_PINK, .16f * k),
                 withAlpha(look.accent, .20f * k)};
         return new Backdrop(look.bg, colors);
     }

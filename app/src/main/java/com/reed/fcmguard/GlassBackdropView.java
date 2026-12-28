@@ -22,6 +22,9 @@ import android.view.View;
  */
 public final class GlassBackdropView extends View {
     private final Paint fadeMask = new Paint();
+    {
+        fadeMask.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_IN));
+    }
     private GlassBlur blur;
     /** Page backdrop drawn in solid mode, sized to this view (which spans the dashboard). */
     private Drawable solidBand;
@@ -60,7 +63,6 @@ public final class GlassBackdropView extends View {
     void showSolid(Drawable band, float bottomFadePx) {
         releaseBlur();
         solidBand = band;
-        fadeMask.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_IN));
         solidFadePx = Math.max(0f, bottomFadePx);
         solidShaderHeight = -1;
         invalidate();

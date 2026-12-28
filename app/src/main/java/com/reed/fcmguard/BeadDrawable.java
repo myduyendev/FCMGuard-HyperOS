@@ -51,12 +51,17 @@ final class BeadDrawable extends android.graphics.drawable.Drawable {
         final float dy;
         final float blur;
         final float spread;
+        BlurMaskFilter mask;
 
         Shadow(int color, float dy, float blur, float spread) {
             this.color = color;
             this.dy = dy;
             this.blur = blur;
             this.spread = spread;
+        }
+
+        void buildMask() {
+            if (mask == null && blur > 0f) mask = new BlurMaskFilter(blur * 0.6f, BlurMaskFilter.Blur.NORMAL);
         }
     }
 
@@ -71,6 +76,11 @@ final class BeadDrawable extends android.graphics.drawable.Drawable {
     private final Matrix matrix = new Matrix();
     private float drawnRadius;
     private int alpha = 255;
+    /** Built for the current bounds in {@link #onBoundsChange}, so drawing allocates nothing. */
+    private Shader fillShader;
+    private Shader glintShader;
+    private Shader shadeShader;
+    private Shader edgeShader;
 
     private static final float[] EDGE_STOPS = {0f, 0.45f, 0.82f, 1f};
 
@@ -88,6 +98,8 @@ final class BeadDrawable extends android.graphics.drawable.Drawable {
     BeadDrawable fill(int color) { fill = color; return this; }
     /** Vertical gradient fill, top to bottom. */
     BeadDrawable fillV(int top, int bottom) { fillV = new int[] {top, bottom}; return this; }
+    /** Drops both fills: details only, over a surface painted elsewhere. */
+    BeadDrawable noFill() { fill = 0; fillV = null; return this; }
     BeadDrawable specular(int color) { specular = color; return this; }
     BeadDrawable bottomShade(int color, float dpv) { bottomShade = color; bottomShadePx = dp(dpv); return this; }
     BeadDrawable bottomCrescent(int color, float dpv) { bottomCrescent = color; bottomCrescentPx = dp(dpv); return this; }
@@ -113,6 +125,29 @@ final class BeadDrawable extends android.graphics.drawable.Drawable {
         shape.addRoundRect(rect, r, r, Path.Direction.CW);
         crescent(crescentTop, highlightPx, r);
         crescent(crescentBottom, -bottomCrescentPx, r);
+        buildShaders();
+        for (Shadow s : shadows) s.buildMask();
+    }
+
+    private void buildShaders() {
+        fillShader = fillV == null ? null : new LinearGradient(0, rect.top, 0, rect.bottom,
+                fillV[0], fillV[1], Shader.TileMode.CLAMP);
+        glintShader = null;
+        if (specular != 0 && rect.width() > 0f && rect.height() > 0f) {
+            // A glint, not a wash: wide pills keep it near their top-left end.
+            float rad = Math.min(Math.max(rect.width(), rect.height()) * 0.5f, rect.height() * 2.2f);
+            RadialGradient glint = new RadialGradient(0, 0, rad,
+                    new int[] {specular, BeadColors.withAlpha(specular, (specular >>> 24) / 255f * 0.35f), 0},
+                    new float[] {0f, 0.45f, 1f}, Shader.TileMode.CLAMP);
+            float sy = Math.min(1f, Math.max(0.35f, rect.height() / rect.width() * 1.4f));
+            matrix.setScale(1f, sy);
+            matrix.postTranslate(rect.left + rect.width() * 0.18f, rect.top + rect.height() * 0.02f);
+            glint.setLocalMatrix(matrix);
+            glintShader = glint;
+        }
+        shadeShader = bottomShade == 0 ? null : new LinearGradient(
+                0, rect.bottom - bottomShadePx, 0, rect.bottom, 0, bottomShade, Shader.TileMode.CLAMP);
+        edgeShader = edge == null || edgePx <= 0f ? null : diagonal(rect, edge);
     }
 
     /** The shape minus itself shifted by {@code dy}: a thin crescent along one edge. */
@@ -132,7 +167,6 @@ final class BeadDrawable extends android.graphics.drawable.Drawable {
         drawShadows(canvas, r);
 
         paint.setShader(null);
-        paint.setAlpha(255);
         if (fill != 0) {
             paint.setColor(fill);
             fade(paint);
@@ -140,29 +174,9 @@ final class BeadDrawable extends android.graphics.drawable.Drawable {
         }
         paint.setColor(0xFFFFFFFF); // The paint alpha would otherwise scale the shaders.
         fade(paint);
-        if (fillV != null) {
-            paint.setShader(new LinearGradient(0, rect.top, 0, rect.bottom,
-                    fillV[0], fillV[1], Shader.TileMode.CLAMP));
-            canvas.drawRoundRect(rect, r, r, paint);
-        }
-        if (specular != 0) {
-            // A glint, not a wash: wide pills keep it near their top-left end.
-            float rad = Math.min(Math.max(rect.width(), rect.height()) * 0.5f, rect.height() * 2.2f);
-            RadialGradient glint = new RadialGradient(0, 0, rad,
-                    new int[] {specular, BeadColors.withAlpha(specular, (specular >>> 24) / 255f * 0.35f), 0},
-                    new float[] {0f, 0.45f, 1f}, Shader.TileMode.CLAMP);
-            float sy = Math.min(1f, Math.max(0.35f, rect.height() / rect.width() * 1.4f));
-            matrix.setScale(1f, sy);
-            matrix.postTranslate(rect.left + rect.width() * 0.18f, rect.top + rect.height() * 0.02f);
-            glint.setLocalMatrix(matrix);
-            paint.setShader(glint);
-            canvas.drawRoundRect(rect, r, r, paint);
-        }
-        if (bottomShade != 0) {
-            paint.setShader(new LinearGradient(0, rect.bottom - bottomShadePx, 0, rect.bottom,
-                    0, bottomShade, Shader.TileMode.CLAMP));
-            canvas.drawRoundRect(rect, r, r, paint);
-        }
+        drawShaded(canvas, fillShader, r);
+        drawShaded(canvas, glintShader, r);
+        drawShaded(canvas, shadeShader, r);
         paint.setShader(null);
         if (highlight != 0 && !crescentTop.isEmpty()) {
             paint.setColor(highlight);
@@ -184,16 +198,22 @@ final class BeadDrawable extends android.graphics.drawable.Drawable {
             tmp.inset(-w / 2f, -w / 2f);
             canvas.drawRoundRect(tmp, r + w / 2f, r + w / 2f, stroke);
         }
-        if (edge != null && edgePx > 0f) {
+        if (edgeShader != null) {
             stroke.setStrokeWidth(edgePx);
             stroke.setColor(0xFFFFFFFF);
             fade(stroke);
-            stroke.setShader(diagonal(rect, edge));
+            stroke.setShader(edgeShader);
             tmp.set(rect);
             tmp.inset(edgePx / 2f, edgePx / 2f);
             float er = Math.max(0f, r - edgePx / 2f);
             canvas.drawRoundRect(tmp, er, er, stroke);
         }
+    }
+
+    private void drawShaded(Canvas canvas, Shader shader, float r) {
+        if (shader == null) return;
+        paint.setShader(shader);
+        canvas.drawRoundRect(rect, r, r, paint);
     }
 
     /** Applies {@link #setAlpha} on top of the paint's own colour alpha. */
@@ -219,8 +239,7 @@ final class BeadDrawable extends android.graphics.drawable.Drawable {
         for (Shadow s : shadows) {
             shadowPaint.setColor(s.color);
             fade(shadowPaint);
-            shadowPaint.setMaskFilter(s.blur > 0f
-                    ? new BlurMaskFilter(s.blur * 0.6f, BlurMaskFilter.Blur.NORMAL) : null);
+            shadowPaint.setMaskFilter(s.mask);
             tmp.set(rect);
             tmp.inset(-s.spread, -s.spread);
             tmp.offset(0f, s.dy);
