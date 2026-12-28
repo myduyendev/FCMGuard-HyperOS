@@ -72,6 +72,7 @@ public class GuardService extends Service {
         GuardRunState.SERVICE.started(System.currentTimeMillis());
         SettingsGuard.setProtectionEnabled(this, true);
         boolean modeChanged = applyExecutionMode();
+        if (appliedPersistentMode) logNotificationChannelState(this, canShowPersistentNotification(this));
         boolean configChanged = registerObserverIfNeeded();
         boolean checkNow = configChanged || !fallbackScheduled;
         // The page restarts the guard on every resume; only a start that changed
@@ -200,6 +201,11 @@ public class GuardService extends Service {
             return channel != null && channel.getImportance() != NotificationManager.IMPORTANCE_NONE;
         }
         return true;
+    }
+
+    /** Logs notification_channel state=blocked|ok, only when it changed since last logged. */
+    static void logNotificationChannelState(Context context, boolean canShow) {
+        EventLogs.recordIfChanged(context, "notification_channel", "state", canShow ? "ok" : "blocked");
     }
 
     @Override public void onTaskRemoved(Intent rootIntent) {

@@ -58,6 +58,7 @@
     <string name="status_value_no">Nein</string>
     <string name="status_value_foreground">Vordergrunddienst</string>
     <string name="status_value_quiet">Still</string>
+    <string name="status_value_notification_off">Schutzbenachrichtigung ist aus</string>
     <string name="status_label_self_whitelist">Whitelist dieser App</string>
     <string name="status_label_self_autostart">Autostart dieser App</string>
 

@@ -58,6 +58,7 @@
     <string name="status_value_no">Нет</string>
     <string name="status_value_foreground">Служба переднего плана</string>
     <string name="status_value_quiet">Тихий</string>
+    <string name="status_value_notification_off">Уведомление защиты выключено</string>
     <string name="status_label_self_whitelist">Белый список приложения</string>
     <string name="status_label_self_autostart">Автозапуск приложения</string>
 

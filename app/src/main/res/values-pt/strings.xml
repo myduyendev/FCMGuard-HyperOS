@@ -58,6 +58,7 @@
     <string name="status_value_no">Não</string>
     <string name="status_value_foreground">Serviço em primeiro plano</string>
     <string name="status_value_quiet">Silencioso</string>
+    <string name="status_value_notification_off">A notificação de proteção está desativada</string>
     <string name="status_label_self_whitelist">Lista branca da app</string>
     <string name="status_label_self_autostart">Início automático da app</string>
 

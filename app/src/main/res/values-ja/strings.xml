@@ -55,6 +55,7 @@
     <string name="status_value_no">なし</string>
     <string name="status_value_foreground">フォアグラウンドサービス</string>
     <string name="status_value_quiet">静音バックグラウンド</string>
+    <string name="status_value_notification_off">保護通知がオフです</string>
     <string name="status_label_self_whitelist">本アプリのホワイトリスト</string>
     <string name="status_label_self_autostart">本アプリの自動起動</string>
     <string name="saved">&#x8A2D;&#x5B9A;&#x3092;&#x4FDD;&#x5B58;&#x3057;&#x307E;&#x3057;&#x305F;</string>

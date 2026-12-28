@@ -707,6 +707,32 @@ public class MainActivity extends Activity {
         }
     }
 
+    /**
+     * The guard channel's own settings page (where a blocked channel is turned back on),
+     * falling back to the app's notification settings when the channel page is missing
+     * or app notifications as a whole are off.
+     */
+    private void openGuardChannelSettings() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            GuardService.ensureNotificationChannel(this);
+            android.app.NotificationManager nm =
+                    (android.app.NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+            if (nm != null && nm.areNotificationsEnabled()) {
+                Intent channel = new Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+                        .putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName())
+                        .putExtra(Settings.EXTRA_CHANNEL_ID, GuardService.CHANNEL_ID);
+                try {
+                    if (channel.resolveActivity(getPackageManager()) != null) {
+                        startActivity(channel);
+                        return;
+                    }
+                } catch (Throwable ignored) {
+                }
+            }
+        }
+        openNotificationSettings();
+    }
+
     private void openNotificationSettings() {
         try {
             Intent intent;
@@ -961,9 +987,12 @@ public class MainActivity extends Activity {
         statusMessage.setVisibility(hasMessage ? View.VISIBLE : View.GONE);
         if (hasMessage) statusMessage.setText(firstLine.trim());
 
-        boolean visibleForeground = notification && enabled && GuardService.canShowPersistentNotification(this);
+        boolean canShow = GuardService.canShowPersistentNotification(this);
+        if (notification) GuardService.logNotificationChannelState(this, canShow);
+        boolean visibleForeground = notification && enabled && canShow;
         java.util.List<StatusTiles.Item> items = StatusTiles.build(new StatusTiles.State(
-                canWrite, enabled, present, visibleForeground, selfWhitelisted, selfAutostart));
+                canWrite, enabled, present, visibleForeground, selfWhitelisted, selfAutostart,
+                StatusTiles.notificationHidden(enabled, notification, canShow)));
         for (int i = 0; i < statusTiles.length && i < items.size(); i++) {
             StatusTiles.Item item = items.get(i);
             bindStatusTile(statusTiles[i], item, tileAction(item.action));
@@ -993,6 +1022,7 @@ public class MainActivity extends Activity {
             case PROTECT_NOW: return v -> protectNow();
             case OPEN_OWN_BATTERY: return v -> openOwnBatterySettings();
             case OPEN_OWN_AUTOSTART: return v -> openOwnAutostartSettings();
+            case OPEN_NOTIFICATION_SETTINGS: return v -> openGuardChannelSettings();
             default: return null;
         }
     }

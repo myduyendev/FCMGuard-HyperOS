@@ -12,7 +12,7 @@ import java.util.List;
  */
 final class StatusTiles {
     /** What tapping a tile does. */
-    enum Action { OPEN_WRITE_SETTINGS, PROTECT_NOW, OPEN_OWN_BATTERY, OPEN_OWN_AUTOSTART }
+    enum Action { OPEN_WRITE_SETTINGS, PROTECT_NOW, OPEN_OWN_BATTERY, OPEN_OWN_AUTOSTART, OPEN_NOTIFICATION_SETTINGS }
 
     static final class State {
         final boolean canWrite;
@@ -21,16 +21,19 @@ final class StatusTiles {
         final boolean visibleForeground;
         final boolean selfWhitelisted;
         final AutostartStatusReader.Status selfAutostart;
+        /** See {@link #notificationHidden}. */
+        final boolean notificationHidden;
 
         State(boolean canWrite, boolean protectionEnabled, boolean requiredItemPresent,
                 boolean visibleForeground, boolean selfWhitelisted,
-                AutostartStatusReader.Status selfAutostart) {
+                AutostartStatusReader.Status selfAutostart, boolean notificationHidden) {
             this.canWrite = canWrite;
             this.protectionEnabled = protectionEnabled;
             this.requiredItemPresent = requiredItemPresent;
             this.visibleForeground = visibleForeground;
             this.selfWhitelisted = selfWhitelisted;
             this.selfAutostart = selfAutostart;
+            this.notificationHidden = notificationHidden;
         }
     }
 
@@ -63,9 +66,14 @@ final class StatusTiles {
                 s.requiredItemPresent ? R.string.status_value_yes : R.string.status_value_no,
                 s.requiredItemPresent ? Tone.GOOD : Tone.BAD,
                 s.requiredItemPresent ? null : Action.PROTECT_NOW));
-        items.add(new Item(R.string.status_label_background_mode,
-                s.visibleForeground ? R.string.status_value_foreground : R.string.status_value_quiet,
-                s.visibleForeground ? Tone.GOOD : Tone.WARN, null));
+        if (s.notificationHidden) {
+            items.add(new Item(R.string.status_label_background_mode,
+                    R.string.status_value_notification_off, Tone.WARN, Action.OPEN_NOTIFICATION_SETTINGS));
+        } else {
+            items.add(new Item(R.string.status_label_background_mode,
+                    s.visibleForeground ? R.string.status_value_foreground : R.string.status_value_quiet,
+                    s.visibleForeground ? Tone.GOOD : Tone.WARN, null));
+        }
         items.add(new Item(R.string.status_label_self_whitelist,
                 s.selfWhitelisted ? R.string.status_value_yes : R.string.status_value_no,
                 s.selfWhitelisted ? Tone.GOOD : Tone.BAD,
@@ -76,6 +84,14 @@ final class StatusTiles {
                 autostartTone == Tone.GOOD ? null : Action.OPEN_OWN_AUTOSTART));
         Collections.sort(items, (x, y) -> Tone.MOST_SEVERE_FIRST.compare(x.tone, y.tone));
         return items;
+    }
+
+    /**
+     * The guard should show its notification (protection and the persistent pref on) but
+     * Android will not: the channel is blocked or app notifications are off.
+     */
+    static boolean notificationHidden(boolean protectionEnabled, boolean persistentPref, boolean canShow) {
+        return protectionEnabled && persistentPref && !canShow;
     }
 
     static int autostartText(AutostartStatusReader.Status status) {

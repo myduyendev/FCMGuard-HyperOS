@@ -58,6 +58,7 @@
     <string name="status_value_no">No</string>
     <string name="status_value_foreground">Foreground service</string>
     <string name="status_value_quiet">Background only</string>
+    <string name="status_value_notification_off">Protection notification is off</string>
     <string name="status_label_self_whitelist">FCM Guard whitelist</string>
     <string name="status_label_self_autostart">FCM Guard autostart</string>
 
