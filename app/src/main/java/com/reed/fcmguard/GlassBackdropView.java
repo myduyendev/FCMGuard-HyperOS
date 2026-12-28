@@ -4,7 +4,10 @@ import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.LinearGradient;
 import android.graphics.Paint;
+import android.graphics.PorterDuff;
+import android.graphics.PorterDuffXfermode;
 import android.graphics.Shader;
+import android.graphics.drawable.Drawable;
 import android.os.Build;
 import android.util.AttributeSet;
 import android.view.View;
@@ -13,17 +16,17 @@ import android.view.View;
  * Full-width band behind the fixed dashboard header. Content scrolling up passes under it
  * and fades out over the band's bottom edge instead of being cut off by a hard line.
  *
- * Glass mode: blurred scroll content with a translucent page-colour tint (system GPU blur,
- * see {@link GlassBlur}). Solid mode: the page colour. Both fade to transparent over the
- * bottom {@code fadePx}.
+ * Glass mode: blurred page backdrop and scroll content with a translucent page-colour tint
+ * (system GPU blur, see {@link GlassBlur}). Solid mode: the page backdrop itself, sharp.
+ * Both fade to transparent over the bottom {@code fadePx}.
  */
 public final class GlassBackdropView extends View {
-    private final Paint solidPaint = new Paint();
+    private final Paint fadeMask = new Paint();
     private GlassBlur blur;
-    private int solidColor;
+    /** Page backdrop drawn in solid mode, sized to this view (which spans the dashboard). */
+    private Drawable solidBand;
     private float solidFadePx;
     private int solidShaderHeight = -1;
-    private boolean solid;
     /** Height actually drawn, from the top; the view itself spans the whole dashboard. */
     private int bandHeight = -1;
 
@@ -43,18 +46,21 @@ public final class GlassBackdropView extends View {
             View... sources) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return;
         releaseBlur();
-        solid = false;
+        solidBand = null;
         blur = new GlassBlur(this, root, radiusPx, baseColor, sources);
         blur.setTint(tint);
         blur.setBottomFade(bottomFadePx);
         invalidate();
     }
 
-    /** Opaque page-colour band with the same bottom fade, used when glass is off. */
-    void showSolid(int color, float bottomFadePx) {
+    /**
+     * The page backdrop (laid out over this whole view) with the same bottom fade, used
+     * without the blur.
+     */
+    void showSolid(Drawable band, float bottomFadePx) {
         releaseBlur();
-        solid = true;
-        solidColor = color;
+        solidBand = band;
+        fadeMask.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_IN));
         solidFadePx = Math.max(0f, bottomFadePx);
         solidShaderHeight = -1;
         invalidate();
@@ -87,15 +93,20 @@ public final class GlassBackdropView extends View {
         // its children, so an unbounded call such as drawColor() would cover the screen.
         if (blur != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             blur.draw(canvas, width, height, 0f);
-        } else if (solid) {
+        } else if (solidBand != null) {
             if (solidShaderHeight != height) {
                 solidShaderHeight = height;
                 float fadeStart = Math.max(0f, height - solidFadePx);
-                solidPaint.setShader(new LinearGradient(
+                fadeMask.setShader(new LinearGradient(
                         0f, fadeStart, 0f, height,
-                        solidColor, solidColor & 0x00FFFFFF, Shader.TileMode.CLAMP));
+                        0xFF000000, 0x00000000, Shader.TileMode.CLAMP));
             }
-            canvas.drawRect(0f, 0f, width, height, solidPaint);
+            // Backdrop, then its alpha cut by the fade, in one bounded layer.
+            int save = canvas.saveLayer(0f, 0f, width, height, null);
+            solidBand.setBounds(0, 0, width, getHeight());
+            solidBand.draw(canvas);
+            canvas.drawRect(0f, 0f, width, height, fadeMask);
+            canvas.restoreToCount(save);
         }
     }
 }

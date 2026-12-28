@@ -150,6 +150,7 @@ public class MainActivity extends Activity {
         PageTransition.playPending(this);
         applySystemBarInsets();
         bindViews();
+        LiquidBead.style(dashboard);
         loadConfigIntoFields();
         setupLanguagePicker();
         setupThemePicker();
@@ -409,10 +410,7 @@ public class MainActivity extends Activity {
 
     private void updateGlassMaterial() {
         if (isFinishing() || isDestroyed()) return;
-        boolean wanted = HyperOsMaterial.isDeviceSupported() &&
-                ThemeHelper.isGlassEnabled(this) &&
-                HyperOsMaterial.isAllowedNow(this);
-        dashboard.setGlassMaterial(wanted);
+        dashboard.setGlassMaterial(HyperOsMaterial.isBlurWanted(this));
     }
 
     private void setupSwitches() {
@@ -591,11 +589,11 @@ public class MainActivity extends Activity {
         if (expanded) {
             scanFcmAppsBtn.setText(R.string.collapse_fcm_apps);
             scanFcmAppsBtn.setTextColor(AppColors.get(this, R.attr.pal_blue));
-            scanFcmAppsBtn.setBackgroundResource(R.drawable.secondary_button_bg);
+            LiquidBead.setBackground(scanFcmAppsBtn, LiquidBead.pill(new LiquidBead.Look(this)));
         } else {
             scanFcmAppsBtn.setText(R.string.scan_fcm_apps);
             scanFcmAppsBtn.setTextColor(Color.WHITE);
-            scanFcmAppsBtn.setBackgroundResource(R.drawable.primary_button_bg);
+            LiquidBead.setBackground(scanFcmAppsBtn, LiquidBead.primary(new LiquidBead.Look(this)));
         }
     }
 
@@ -807,6 +805,7 @@ public class MainActivity extends Activity {
             if (reportDialog == d) reportDialog = null;
         });
         reportDialog = dialog;
+        LiquidBead.styleDialog(dialog);
         dialog.show();
         Button copy = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
         copy.setEnabled(false);
@@ -860,6 +859,7 @@ public class MainActivity extends Activity {
             if (eventLogDialog == d) eventLogDialog = null;
         });
         eventLogDialog = dialog;
+        LiquidBead.styleDialog(dialog);
         dialog.show();
         // Clear keeps the dialog open so the user sees the result.
         dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v ->

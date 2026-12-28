@@ -72,7 +72,7 @@
     <style name="HeroCapsule">
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">@dimen/hero_capsule_height</item>
-        <item name="android:background">@drawable/hero_pill_bg</item>
+        <item name="android:tag">bead_pill</item>
         <item name="android:drawablePadding">5dp</item>
         <item name="android:paddingLeft">11dp</item>
         <item name="android:paddingRight">10dp</item>

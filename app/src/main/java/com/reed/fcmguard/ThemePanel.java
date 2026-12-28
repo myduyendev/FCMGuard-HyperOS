@@ -10,7 +10,6 @@ import android.graphics.Color;
 import android.graphics.Outline;
 import android.graphics.RectF;
 import android.graphics.drawable.ColorDrawable;
-import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.text.TextUtils;
 import android.view.Gravity;
@@ -180,11 +179,7 @@ final class ThemePanel {
         layer.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
 
         card = new MorphCard(context, 28f * density);
-        GradientDrawable surface = new GradientDrawable();
-        surface.setColor(AppColors.get(context, R.attr.pal_surface));
-        surface.setCornerRadius(28f * density);
-        surface.setStroke(Math.max(1, Math.round(density)), AppColors.get(context, R.attr.pal_floating_border));
-        card.setBackground(surface);
+        card.setBackground(LiquidBead.sheet(new LiquidBead.Look(context), 28f));
         card.setElevation(18f * density);
         card.setClickable(true); // Taps on the panel itself do not dismiss it.
 

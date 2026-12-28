@@ -29,12 +29,14 @@ import android.widget.ScrollView;
  * All motion is driven directly by ScrollView scroll events while the Activity is
  * on screen; there are no timers, alarms, background work, or extra wakeups.
  *
+ * Every surface is liquid-bead glass over a soft page backdrop (see {@link LiquidBead}).
  * With glass enabled ({@link #setGlassMaterial(boolean)}), the header band and the status
- * card blur whatever scrolls behind them using the system GPU blur (see {@link GlassBlur});
- * otherwise every surface stays opaque.
+ * card also blur whatever scrolls behind them using the system GPU blur (see
+ * {@link GlassBlur}); otherwise the band shows the sharp backdrop and the card is solid.
  */
 public final class StickyDashboardLayout extends FrameLayout {
     private View stickyHeader;
+    private View pageBackdrop;
     private GlassBackdropView headerBackdrop;
     private View contentRoot;
     private View heroCard;
@@ -73,10 +75,12 @@ public final class StickyDashboardLayout extends FrameLayout {
     @Override protected void onFinishInflate() {
         super.onFinishInflate();
         stickyHeader = findViewById(R.id.stickyHeader);
-        headerBackdrop = findViewById(R.id.headerBackdrop);
-        if (headerBackdrop != null) {
-            headerBackdrop.showSolid(AppColors.get(getContext(), R.attr.pal_bg), glassFadePx());
+        pageBackdrop = findViewById(R.id.pageBackdrop);
+        if (pageBackdrop != null) {
+            pageBackdrop.setBackground(LiquidBead.backdrop(new LiquidBead.Look(getContext())));
         }
+        headerBackdrop = findViewById(R.id.headerBackdrop);
+        if (headerBackdrop != null) showSolidBand();
         contentRoot = findViewById(R.id.contentRoot);
         heroCard = findViewById(R.id.heroCard);
         statusCard = findViewById(R.id.statusCard);
@@ -246,14 +250,16 @@ public final class StickyDashboardLayout extends FrameLayout {
             float radius = glassBlurRadiusPx();
             int base = AppColors.get(getContext(), R.attr.pal_bg);
             headerBackdrop.enableGlass(this, radius, base,
-                    AppColors.get(getContext(), R.attr.pal_glass_header), glassFadePx(), contentRoot);
-            statusCard.enableGlass(this, radius, base, contentRoot, heroCard);
+                    AppColors.get(getContext(), R.attr.pal_glass_header), glassFadePx(),
+                    pageBackdrop, contentRoot);
+            statusCard.enableGlass(this, radius, base, pageBackdrop, contentRoot, heroCard);
         } else {
-            headerBackdrop.showSolid(AppColors.get(getContext(), R.attr.pal_bg), glassFadePx());
+            showSolidBand();
             statusCard.disableGlass();
         }
 
-        heroCard.setBackgroundResource(glass ? R.drawable.hero_glass_bg : R.drawable.hero_bg);
+        // The hero, the whitelist panel and the cards are liquid-bead glass in both modes
+        // (LiquidBead.style); only the band and the status card switch to a blur.
         // The shadow stays in glass mode: the blurred backdrop is drawn on an opaque base,
         // so the shadow cannot show through, and without it the card's lower edge
         // disappears against white content in light mode.
@@ -262,13 +268,15 @@ public final class StickyDashboardLayout extends FrameLayout {
             // opaque plate is only needed for the solid surface.
             statusDetailsPanel.setBackgroundResource(glass ? 0 : R.drawable.status_header_bg);
         }
-        if (currentValuePanel != null) {
-            currentValuePanel.setBackgroundResource(glass ? R.drawable.glass_tonal_bg : R.drawable.tonal_bg);
-        }
 
         glassApplied = glass;
         syncCollapsingStatusCard();
         return glass;
+    }
+
+    /** Without the blur, the header band is the sharp page backdrop. */
+    private void showSolidBand() {
+        headerBackdrop.showSolid(LiquidBead.backdrop(new LiquidBead.Look(getContext())), glassFadePx());
     }
 
     /** Height of the gradient over which content fades out under the header band. */

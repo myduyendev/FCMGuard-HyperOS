@@ -33,8 +33,7 @@ final class HyperOsMaterial {
             if (lookupDone) return supported;
             lookupDone = true;
             String tier = readProperty(PROP_BLUR_SUPPORTED);
-            supported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-                    !"false".equalsIgnoreCase(tier);
+            supported = blurAllowed(Build.VERSION.SDK_INT, tier, true, false);
             return supported;
         }
     }
@@ -42,6 +41,20 @@ final class HyperOsMaterial {
     static boolean isAllowedNow(Context context) {
         PowerManager power = (PowerManager) context.getSystemService(Context.POWER_SERVICE);
         return power == null || !power.isPowerSaveMode();
+    }
+
+    /** Whether the glass surfaces blur right now; otherwise they draw their solid fallback. */
+    static boolean isBlurWanted(Context context) {
+        return isDeviceSupported() && ThemeHelper.isGlassEnabled(context) && isAllowedNow(context);
+    }
+
+    /**
+     * The blur-or-solid decision: Android 12+ (RenderEffect), not opted out by the ROM's
+     * advanced-material tier ({@code tier} is {@link #PROP_BLUR_SUPPORTED}), glass switched
+     * on, and Battery saver off. Everything else, down to minSdk 21, keeps solid surfaces.
+     */
+    static boolean blurAllowed(int sdk, String tier, boolean userEnabled, boolean batterySaver) {
+        return sdk >= 31 && !"false".equalsIgnoreCase(tier) && userEnabled && !batterySaver;
     }
 
     /** Returns the property value, or an empty string when absent or unreadable. */

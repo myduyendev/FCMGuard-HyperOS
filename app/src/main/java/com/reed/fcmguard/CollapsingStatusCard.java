@@ -5,6 +5,7 @@ import android.graphics.Canvas;
 import android.graphics.Outline;
 import android.graphics.Paint;
 import android.graphics.RectF;
+import android.graphics.drawable.Drawable;
 import android.os.Build;
 import android.util.AttributeSet;
 import android.view.View;
@@ -18,11 +19,11 @@ import android.widget.LinearLayout;
  */
 public final class CollapsingStatusCard extends LinearLayout {
     private final Paint fillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint strokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF surfaceRect = new RectF();
 
     private float radiusPx;
-    private float strokeWidthPx;
+    /** Liquid-bead edges, glint and shading over the fill (see {@link LiquidBead}). */
+    private Drawable beadOverlay;
     private float visualBottomPx = Float.NaN;
     private int detailsChildIndex = -1;
     private View detailsPanel;
@@ -49,14 +50,11 @@ public final class CollapsingStatusCard extends LinearLayout {
         setChildrenDrawingOrderEnabled(true);
 
         radiusPx = getResources().getDimension(R.dimen.status_card_radius);
-        strokeWidthPx = getResources().getDisplayMetrics().density;
+        LiquidBead.Look look = new LiquidBead.Look(getContext());
+        beadOverlay = LiquidBead.statusCardOverlay(look, radiusPx / look.density);
 
         fillPaint.setStyle(Paint.Style.FILL);
-        fillPaint.setColor(AppColors.get(getContext(), R.attr.pal_surface));
-
-        strokePaint.setStyle(Paint.Style.STROKE);
-        strokePaint.setStrokeWidth(strokeWidthPx);
-        strokePaint.setColor(AppColors.get(getContext(), R.attr.pal_floating_border));
+        fillPaint.setColor(LiquidBead.statusCardFill(look, false));
 
         setOutlineProvider(new ViewOutlineProvider() {
             @Override public void getOutline(View view, Outline outline) {
@@ -101,8 +99,7 @@ public final class CollapsingStatusCard extends LinearLayout {
     }
 
     private void applySurfaceColors(boolean glass) {
-        fillPaint.setColor(AppColors.get(getContext(), glass ? R.attr.pal_glass_surface : R.attr.pal_surface));
-        strokePaint.setColor(AppColors.get(getContext(), glass ? R.attr.pal_glass_border : R.attr.pal_floating_border));
+        fillPaint.setColor(LiquidBead.statusCardFill(new LiquidBead.Look(getContext()), glass));
         invalidate();
     }
 
@@ -149,15 +146,12 @@ public final class CollapsingStatusCard extends LinearLayout {
             glassBlur.draw(canvas, getWidth(), (int) Math.ceil(bottom), radiusPx);
         }
         if (getWidth() > 0 && bottom > 0f) {
-            float halfStroke = strokeWidthPx / 2f;
-            surfaceRect.set(
-                    halfStroke,
-                    halfStroke,
-                    getWidth() - halfStroke,
-                    Math.max(halfStroke, bottom - halfStroke)
-            );
+            surfaceRect.set(0f, 0f, getWidth(), bottom);
             canvas.drawRoundRect(surfaceRect, radiusPx, radiusPx, fillPaint);
-            canvas.drawRoundRect(surfaceRect, radiusPx, radiusPx, strokePaint);
+            // The overlay follows the collapsing lower edge, so its bottom crescent and
+            // shading stay on the visible edge.
+            beadOverlay.setBounds(0, 0, getWidth(), (int) Math.ceil(bottom));
+            beadOverlay.draw(canvas);
         }
         super.onDraw(canvas);
     }
