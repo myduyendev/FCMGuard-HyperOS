@@ -57,7 +57,7 @@ public class GuardService extends Service {
 
     @Override public void onCreate() {
         super.onCreate();
-        EventLogs.record(this, "service_created");
+        EventLogs.record(this, "service_created", ProcessEvidence.onServiceCreated());
         SettingsGuard.rememberIfUseful(this);
         // Observer, foreground state and the first check are set up in onStartCommand(),
         // which always follows onCreate() for this started-only service.
