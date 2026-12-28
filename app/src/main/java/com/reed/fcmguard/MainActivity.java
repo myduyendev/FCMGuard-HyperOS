@@ -498,7 +498,7 @@ public class MainActivity extends Activity {
         findViewById(R.id.eventLogBtn).setOnClickListener(v -> showEventLog());
         scanFcmAppsBtn.setOnClickListener(v -> toggleFcmAppsList());
         findViewById(R.id.openAutostartBtn).setOnClickListener(v -> {
-            if (!HyperOsSettings.openAutoStartManager(this)) {
+            if (!HyperOsSettings.openOwnAutostart(this)) {
                 toast(getString(R.string.autostart_manager_unavailable));
             }
         });
@@ -1066,14 +1066,13 @@ public class MainActivity extends Activity {
     }
 
     private void openOwnBatterySettings() {
-        if (!HyperOsSettings.openBatterySettings(this, getPackageName(), getString(R.string.app_name))) {
+        if (!HyperOsSettings.openOwnBatterySettings(this, getString(R.string.app_name))) {
             toast(getString(R.string.app_settings_unavailable));
         }
     }
 
     private void openOwnAutostartSettings() {
-        if (!HyperOsSettings.openAppPermissionEditor(this, getPackageName()) &&
-                !HyperOsSettings.openAutoStartManager(this)) {
+        if (!HyperOsSettings.openOwnAutostart(this)) {
             toast(getString(R.string.autostart_manager_unavailable));
         }
     }
